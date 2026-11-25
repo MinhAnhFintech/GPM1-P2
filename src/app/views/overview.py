@@ -1,0 +1,143 @@
+"""Trang Tổng quan: câu tóm tắt → 4 thẻ số liệu → mã mua/bán ròng nhiều nhất (bấm để xem chi tiết) → ngành."""
+from datetime import timedelta
+
+import pandas as pd
+import streamlit as st
+
+from src.app import charts, common, narrative
+from src.app.api_client import ApiError
+from src.app.formatting import as_date, date_label, pct, streak, ty
+
+day = common.selected_day()
+mode = common.theme_mode()
+if day is None:
+    st.stop()
+
+
+def pdf_report(day: str) -> None:
+    """Nút báo cáo PDF của phiên đang xem. Chỉ gọi API khi bấm (không tạo PDF ở mỗi lần trang chạy lại); PDF đã tạo
+    được giữ theo ngày trong phiên làm việc để bấm tải nhiều lần không phải tạo lại."""
+    key = f"pdf-{day}"
+    with st.container(horizontal=True, horizontal_alignment="right"):
+        if key not in st.session_state and st.button("Tạo báo cáo PDF", icon=":material/picture_as_pdf:",
+                                                     key=f"make-{key}", help="Báo cáo cuối ngày của phiên đang xem."):
+            with st.spinner("Đang tạo báo cáo PDF…"):
+                try:
+                    st.session_state[key] = common.api().get_bytes("/report/daily.pdf", date=day)
+                except ApiError as err:
+                    st.error(f"Không tạo được báo cáo PDF: {err}", icon=":material/error:")
+                    return
+        if key in st.session_state:
+            st.download_button("Tải báo cáo PDF", data=st.session_state[key], file_name=f"ffr_{day}.pdf",
+                               mime="application/pdf", icon=":material/download:", key=f"dl-{key}",
+                               on_click="ignore", type="primary")
+
+
+st.header(f"Tổng quan · {date_label(day)}")
+pdf_report(day)
+
+try:
+    s = common.fetch("/flow/summary", date=day)
+    alerts = common.fetch("/alerts", date=day, level="high")["data"]
+except ApiError as err:
+    common.show_error(err, "Không tải được tổng quan")
+    st.stop()
+
+with st.container(border=True):
+    st.markdown(narrative.session_summary(s, len(alerts)))
+
+k1, k2, k3, k4 = st.columns(4)
+common.kpi(k1, "Khối ngoại ròng trên VN30", ty(s["total_net_val"]),
+           f"Thoả thuận cả rổ: {ty(s['total_deal_val'], signed=False)}", help=common.HELP["net"])
+common.kpi(k2, "Số mã mua / bán ròng", f"{s['net_buy_count']} / {s['net_sell_count']}", f"trên {s['symbols']} mã",
+           help="Số mã khối ngoại mua nhiều hơn bán / bán nhiều hơn mua trong phiên.")
+buy, sell = s.get("top_buy_sector"), s.get("top_sell_sector")
+common.kpi(k3, "Ngành được mua nhiều nhất", buy["sector"] if buy else "–",
+           f"Ròng {ty(buy['net_val'])}" if buy else "Không ngành nào mua ròng",
+           help="Ngành (theo chuẩn ICB) có tổng ròng dương lớn nhất trong phiên.", text=True)
+common.kpi(k4, "Ngành bị bán nhiều nhất", sell["sector"] if sell else "–",
+           f"Ròng {ty(sell['net_val'])}" if sell else "Không ngành nào bán ròng",
+           help="Ngành có tổng ròng âm lớn nhất trong phiên.", text=True)
+
+# ---------------------------------------------------------------------- xếp hạng
+st.subheader("Mã được mua và bán ròng nhiều nhất")
+c1, c2, _ = st.columns([1.3, 1, 2])
+window = c1.segmented_control("Cộng dồn", [1, 5, 20], default=1, format_func=lambda w: f"{w} phiên",
+                              help=common.HELP["window"], key="ov_window") or 1
+top_n = c2.selectbox("Số mã mỗi phía", [5, 10, 15], index=1, key="ov_topn")
+
+tables = {}
+left, right = st.columns(2)
+try:
+    for col, side, title in ((left, "buy", "Mua ròng"), (right, "sell", "Bán ròng")):
+        rows = common.fetch("/flow/ranking", date=day, side=side, window=window, limit=top_n)["data"]
+        tables[side] = rows
+        with col.container(border=True):
+            st.markdown(f"**{title} · {window} phiên**")
+            if rows:
+                st.plotly_chart(charts.ranking_bars(rows, side, mode), width="stretch",
+                                config={"displayModeBar": False}, key=f"rank-{side}")
+            else:
+                st.caption("Không có mã nào.")
+except ApiError as err:
+    common.show_error(err, "Không tải được xếp hạng")
+
+frame = pd.DataFrame([{
+    "Mã": r["symbol"], "Chiều": "Mua ròng" if side == "buy" else "Bán ròng", "Ngành": r["sector"],
+    f"Ròng {window} phiên": ty(r["net_val"]), "Cường độ": pct(r["net_intensity"]), "Chuỗi": streak(r["streak"]),
+    "Room đã dùng": pct(r["room_used_pct"], signed=False),
+} for side in ("buy", "sell") for r in tables.get(side, [])])
+if not frame.empty:
+    st.caption(":material/touch_app: Bấm vào một dòng để xem chi tiết mã đó.")
+    event = st.dataframe(frame, hide_index=True, width="stretch", on_select="rerun", selection_mode="single-row",
+                         key=common.table_key("ov_rank"),
+                         column_config={"Cường độ": st.column_config.TextColumn(help=common.HELP["intensity"]),
+                                        "Chuỗi": st.column_config.TextColumn(help=common.HELP["streak"]),
+                                        "Room đã dùng": st.column_config.TextColumn(help=common.HELP["room"])})
+    if symbol := common.picked(event, frame, "Mã", "ov_rank"):
+        common.go_symbol(symbol)
+
+# ---------------------------------------------------------------------- ngành
+def missing_note(table: pd.DataFrame) -> None:
+    """Khung ghi chú cho ô trống ("–"): ngành nào, bao nhiêu phiên, gồm mã nào, vì sao."""
+    gaps = table.isna().sum(axis=1)
+    gaps = gaps[gaps > 0]
+    if gaps.empty:
+        return
+    try:
+        members: dict[str, list[str]] = {}
+        for sec in common.fetch("/securities", basket="VN30")["data"]:
+            members.setdefault(sec.get("sector") or "Chưa phân ngành", []).append(sec["symbol"])
+    except ApiError:
+        members = {}
+    lines = [f"- **{name}** ({', '.join(sorted(members.get(name, []))) or 'không rõ mã'}): "
+             f"trống {n}/{table.shape[1]} phiên" for name, n in gaps.items()]
+    note = ("Ô \"–\" nghĩa là SSI không trả số liệu khối ngoại cho mọi mã của ngành trong phiên đó (trường mua/bán để "
+            "trống, không phải bằng 0), nên hệ thống không tự điền 0. Thường gặp ở ngành chỉ có một mã mà khối ngoại "
+            "giao dịch thưa: phiên có giao dịch thì SSI ghi rõ 0 ở chiều không phát sinh, còn phiên khối ngoại không "
+            "mua cũng không bán thì SSI để trống. Có thể đọc ô \"–\" gần như \"không giao dịch\" (≈ 0), nhưng đó là suy "
+            "luận, SSI không ghi rõ.")
+    if any("GVR" in members.get(name, []) for name in gaps.index):
+        note += (" GVR: SSI báo room khối ngoại bằng 0 (đã hết room), nên khối ngoại không mua thêm được, chỉ thỉnh "
+                 "thoảng bán ra; phiên không có lệnh bán nào thì ô để trống.")
+    with st.container(border=True):
+        st.markdown("**Ghi chú: ô \"–\" là gì?**\n\n" + "\n".join(lines))
+        st.caption(note)
+
+
+st.subheader("Dòng tiền khối ngoại theo ngành")
+heat_days = st.segmented_control("Khoảng thời gian", [20, 60, 120], default=20,
+                                 format_func=lambda d: f"{d} ngày", key="ov_heat") or 20
+try:
+    heat = common.fetch("/flow/sector-heatmap", start=str(as_date(day) - timedelta(days=heat_days)), end=day)
+    if heat["sectors"]:
+        with st.container(border=True):
+            st.plotly_chart(charts.sector_heatmap(heat, mode), width="stretch", config={"displayModeBar": False})
+            st.caption("Mỗi ô là tổng ròng của các mã VN30 trong ngành ở một phiên. Xanh = mua ròng, đỏ = bán ròng, "
+                       "xám = cân bằng. Ô trống: xem ghi chú dưới bảng số liệu.")
+        with st.expander("Bảng số liệu theo ngành (tỷ đồng)", icon=":material/table:"):
+            table = pd.DataFrame(heat["values"], index=heat["sectors"], columns=[str(d)[5:] for d in heat["dates"]])
+            st.dataframe((table / 1e9).style.format(precision=1, na_rep="–"), width="stretch")
+        missing_note(table)
+except ApiError as err:
+    common.show_error(err, "Không tải được dữ liệu ngành")

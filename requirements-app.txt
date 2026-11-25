@@ -1,0 +1,5 @@
+# Dashboard Streamlit (chỉ gọi backend qua HTTP). Cài: pip install -r requirements-app.txt
+-r requirements.txt
+streamlit>=1.46
+plotly>=5.24
+pandas>=2.2

@@ -1,0 +1,15 @@
+# Ghi đè cho VPS Linux (IP công khai): Postgres, API, dashboard CHỈ nghe trên 127.0.0.1 của VPS.
+# Xem dashboard từ máy mình qua đường hầm SSH:  ssh -L 8502:localhost:8502 -L 8001:localhost:8001 <user>@<vps>
+# rồi mở http://localhost:8502. Cần Docker Compose ≥ 2.24 (thẻ !override).
+#
+# docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:5434:5432"
+  api:
+    ports: !override
+      - "127.0.0.1:8001:8001"
+  dashboard:
+    ports: !override
+      - "127.0.0.1:8502:8502"

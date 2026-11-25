@@ -1,0 +1,99 @@
+# Foreign Flow Radar. Chạy toàn bộ: docker compose up -d --build
+#   http://localhost:8502  dashboard    ·  http://localhost:8001/docs  API    ·  Postgres: localhost:5434
+# Các dịch vụ ứng dụng dùng chung một image; SSI_API_KEY/SECRET đọc từ .env.
+name: foreign-flow-radar
+
+x-app: &app
+  image: foreign-flow-radar-app:latest
+  pull_policy: never        # image do dịch vụ recorder build (một lần), không kéo từ Docker Hub
+  restart: unless-stopped
+  env_file: .env
+
+x-app-env: &app-env
+  TZ: Asia/Ho_Chi_Minh
+  DATA_DIR: /app/data
+  MODEL_DIR: /app/models
+  DATABASE_URL: postgresql+psycopg://foreign_flow:foreign_flow@db:5432/foreign_flow
+
+x-needs-db: &needs-db
+  db:
+    condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: foreign_flow
+      POSTGRES_PASSWORD: foreign_flow
+      POSTGRES_DB: foreign_flow
+      TZ: Asia/Ho_Chi_Minh
+      PGTZ: Asia/Ho_Chi_Minh
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foreign_flow -d foreign_flow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Bộ ghi thô WebSocket (GD 0): ghi ra ./data/raw, KHÔNG cần DB (Postgres sập vẫn ghi).
+  recorder:
+    <<: *app
+    build: .
+    pull_policy: build
+    command: ["python", "-m", "scripts.run_recorder"]
+    environment:
+      <<: *app-env
+    volumes:
+      - ./data:/app/data
+
+  # Bộ xử lý (GD 5): mỗi 30 giây đưa phần mới của file thô vào intraday_room / index_intraday.
+  processor:
+    <<: *app
+    command: ["python", "-m", "scripts.process_raw", "--watch", "30"]
+    environment:
+      <<: *app-env
+    volumes:
+      - ./data:/app/data:ro
+    depends_on: *needs-db
+
+  # Tác vụ hằng ngày 15:45 thứ 2–6: cập nhật dữ liệu ngày, cảnh báo, cờ học máy, báo cáo chất lượng bản tin.
+  daily:
+    <<: *app
+    command: ["python", "-m", "scripts.daily_job"]
+    environment:
+      <<: *app-env
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    depends_on: *needs-db
+
+  api:
+    <<: *app
+    command: ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      <<: *app-env
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./data:/app/data:ro       # đọc _status.json của bộ ghi cho /health
+      - ./models:/app/models      # POST /anomaly/train ghi mô hình vào đây
+    depends_on: *needs-db
+
+  dashboard:
+    <<: *app
+    command: ["streamlit", "run", "src/app/streamlit_app.py", "--server.port", "8502", "--server.address",
+              "0.0.0.0", "--server.headless", "true"]
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      API_URL: http://api:8001
+    ports:
+      - "8502:8502"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

@@ -1,0 +1,16 @@
+{
+  // Bật hệ thống trên laptop (Docker + bộ ghi phiên). Từ 18/11/2026 hệ thống chạy chính trên VPS nên KHÔNG tự chạy
+  // khi mở dự án nữa (hai bộ ghi cùng key SSI). Chạy tay khi cần: Terminal → Run Task → "Bật Foreign Flow Radar".
+  // Muốn laptop tự bật lại như trước: thêm  "runOptions": { "runOn": "folderOpen" },  vào task dưới.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Bật Foreign Flow Radar",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\start.ps1"],
+      "presentation": { "reveal": "silent", "panel": "dedicated", "close": false, "showReuseMessage": false },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+# --- Bí mật / cấu hình môi trường ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+build/
+dist/
+
+# --- Test / tooling ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Dữ liệu cục bộ (bộ ghi thô room, DB SQLite, model ML) ---
+data/
+*.db
+*.sqlite
+*.sqlite3
+models/
+logs/
+*.log
+
+# --- Báo cáo Word (không commit) ---
+bao-cao/
+*.docx
+~$*
+
+# --- Streamlit (secrets) ---
+.streamlit/secrets.toml
+
+# --- IDE / hệ điều hành ---
+# tasks.json được commit: tự bật hệ thống khi mở dự án (scripts/start.ps1)
+.vscode/*
+!.vscode/tasks.json
+.idea/
+.DS_Store
+Thumbs.db

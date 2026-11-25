@@ -1,0 +1,32 @@
+# Giao diện dashboard. Màu chủ đạo xám slate trung tính: xanh lam / đỏ chỉ dành cho dữ liệu mua / bán ròng,
+# không dùng cho nút, tab, lựa chọn (mặc định của Streamlit là đỏ, dễ đọc nhầm thành "bán ròng").
+
+[client]
+toolbarMode = "viewer"          # ẩn nút Deploy và menu dành cho nhà phát triển
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+baseRadius = "medium"
+showSidebarBorder = true
+
+[theme.light]
+primaryColor = "#475569"
+backgroundColor = "#f9f9f7"
+secondaryBackgroundColor = "#f0efec"
+textColor = "#0b0b0b"
+borderColor = "#e1e0d9"
+
+[theme.light.sidebar]
+backgroundColor = "#fcfcfb"
+
+[theme.dark]
+primaryColor = "#94a3b8"
+backgroundColor = "#0d0d0d"
+secondaryBackgroundColor = "#1a1a19"
+textColor = "#f0efec"
+borderColor = "#2c2c2a"
+
+[theme.dark.sidebar]
+backgroundColor = "#141413"

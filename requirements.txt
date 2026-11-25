@@ -1,0 +1,13 @@
+python-dotenv>=1.0
+tzdata               # dữ liệu múi giờ cho zoneinfo trên Windows / image slim
+httpx>=0.27
+websockets>=14       # dùng websockets.asyncio.client (additional_headers)
+sqlalchemy>=2.0
+psycopg[binary]>=3.1
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pandas>=2.2          # GD 6: đặc trưng
+scikit-learn>=1.5    # GD 6: Isolation Forest (kéo theo numpy, scipy, joblib)
+fpdf2>=2.8           # báo cáo PDF (thuần Python; font DejaVu trong assets/fonts)
+pytest>=8
+pypdf>=4             # test: đọc ngược chữ trong PDF
