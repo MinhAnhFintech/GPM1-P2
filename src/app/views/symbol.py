@@ -1,7 +1,7 @@
 """Trang Theo mã: tóm tắt bằng lời, 4 thẻ số liệu, biểu đồ, cảnh báo gần đây. Mở thẳng: /theo-ma?ma=FPT."""
+import html as _html
 from datetime import timedelta
 
-import pandas as pd
 import streamlit as st
 
 from src.app import charts, common, narrative
@@ -32,12 +32,14 @@ months = c2.segmented_control("Khoảng thời gian", [3, 6, 12], default=3, for
                               key="sym_months") or 3
 
 info = securities[symbol]
-st.header(symbol)
-with st.container(horizontal=True):
-    st.badge(info["sector"] or "Chưa phân ngành", icon=":material/category:", color="gray")
-    st.badge("VN30", icon=":material/star:", color="blue")
-    if info.get("icb_name") and info["icb_name"] != info["sector"]:
-        st.badge(f"ICB: {info['icb_name']}", color="gray")
+common.hero_banner(
+    f"PHÂN TÍCH MÃ · {info['sector'] or 'VN30'}",
+    f"{symbol} · {info.get('name') or 'Cổ phiếu VN30'}",
+    f"Ngành ICB: {info.get('icb_name') or info['sector'] or 'Chưa phân ngành'} · Rổ VN30 (HOSE)",
+    dot_color="#7C3AED",
+    chips=["VN30", info["sector"] or "HOSE", f"{months} tháng"],
+    variant="symbol",
+)
 
 try:
     points = common.fetch(f"/flow/symbol/{symbol}", start=str(as_date(day) - timedelta(days=30 * months)),
@@ -50,42 +52,98 @@ if not points:
     st.stop()
 
 last = points[-1]
-with st.container(border=True):
-    st.markdown(narrative.symbol_summary(symbol, last))
+common.summary_box(narrative.symbol_summary(symbol, last), tone=common.flow_tone(last["net_val"]))
 
 m1, m2, m3, m4 = st.columns(4)
 common.kpi(m1, f"Ròng phiên {date_short(last['date'])}", ty(last["net_val"]),
-           f"Cường độ {pct(last['net_intensity'])}", help=common.HELP["net"])
+           f"Cường độ {pct(last['net_intensity'])}", help=common.HELP["net"],
+           tone=common.flow_tone(last["net_val"]))
 common.kpi(m2, "Ròng cộng dồn 20 phiên", ty(last["cum_net_20"]), f"5 phiên: {ty(last['cum_net_5'])}",
-           help=common.HELP["window"])
-common.kpi(m3, "Chuỗi", streak(last["streak"]), help=common.HELP["streak"])
+           help=common.HELP["window"], tone=common.flow_tone(last["cum_net_20"]), icon="layers")
+common.kpi(m3, "Chuỗi", streak(last["streak"]), help=common.HELP["streak"],
+           tone=common.flow_tone(last["streak"]), icon="clock")
 common.kpi(m4, "Room đã dùng", pct(last["room_used_pct"], signed=False),
            f"{vn_number(last['room_speed_5'], 2, True)} điểm % sau 5 phiên"
-           if last["room_speed_5"] is not None else "Không có số liệu room", help=common.HELP["room"])
+           if last["room_speed_5"] is not None else "Không có số liệu room", help=common.HELP["room"], icon="lock")
 
 with st.container(border=True):
-    st.plotly_chart(charts.symbol_panels(points, symbol, mode), width="stretch", config={"displayModeBar": False})
+    chart_view = st.segmented_control(
+        "Chế độ xem biểu đồ", ["flow", "price", "all"], default="flow", key="sym_chart_view",
+        format_func={"flow": "Dòng tiền & Luỹ kế", "price": "Giá & Room", "all": "Tất cả (4 ô)"}.get,
+    ) or "flow"
+    st.plotly_chart(charts.symbol_panels(points, symbol, mode, view=chart_view), width="stretch",
+                    config=charts.INTERACTIVE_CONFIG)
+    st.caption("Kéo thanh trượt phía dưới hoặc bấm 1T / 3T / 6T / Tất cả để xem chi tiết · Nhấp đúp để đặt lại khung.")
 
-st.subheader("Cảnh báo 30 ngày gần nhất")
+common.section_title("Cảnh báo 30 ngày gần nhất", "Tín hiệu bất thường theo z-score, luật chuỗi/room và Isolation Forest.")
 try:
     recent = common.fetch("/alerts", date=day, days=30, symbol=symbol)["data"]
 except ApiError:
     recent = []
 if not recent:
     st.caption("Không có cảnh báo nào cho mã này trong 30 ngày.")
+lv_accent = {"high": "#DC2626", "medium": "#EA580C", "low": "#64748B"}
 for a in recent[:8]:
-    with st.container(border=True, horizontal=True, vertical_alignment="center"):
-        st.badge(common.LEVEL_LABEL[a["level"]], icon=common.LEVEL_ICON[a["level"]],
-                 color=common.LEVEL_BADGE[a["level"]])
-        st.markdown(f"**{date_short(a['date'])}** · {'Mua ròng' if a['direction'] == 'buy' else 'Bán ròng'} · "
-                    + " · ".join(r["text"] for r in a["reasons"]))
+    is_buy = a["direction"] == "buy"
+    dir_bg, dir_fg = ("#EFF6FF", "#1D4ED8") if is_buy else ("#FEF2F2", "#DC2626")
+    reasons = " · ".join(r["text"] for r in a["reasons"])
+    st.html(
+        f"<div class='ffr-alert-card' style='border-left-color:{lv_accent.get(a['level'], '#64748B')}'>"
+        f"<div class='ffr-alert-card-main'><strong>{_html.escape(date_short(a['date']))}</strong> · "
+        f"{_html.escape(reasons)}</div>"
+        f"<div class='ffr-alert-card-meta'>"
+        f"<span class='ffr-kpi-pill' style='background:{dir_bg};color:{dir_fg}'>"
+        f"{'Mua ròng' if is_buy else 'Bán ròng'}</span>"
+        f"<span class='ffr-card-tag'>{_html.escape(common.LEVEL_LABEL[a['level']])}</span></div></div>"
+    )
 if len(recent) > 8:
     st.caption(f"… và {len(recent) - 8} cảnh báo khác (xem trang Cảnh báo).")
 
+DEAL_MISSING_TIP = (
+    "SSI để trống trường thoả thuận trong phiên này (thường do không phát sinh giao dịch thoả thuận "
+    "hoặc nguồn không công bố), nên hệ thống giữ '–' thay vì tự điền 0."
+)
+DEAL_ZERO_TIP = "Phiên này không phát sinh giao dịch thoả thuận (giá trị = 0 đ)."
+
+
+def _deal_cell(value) -> str:
+    if value is None or value == 0:
+        tip = DEAL_MISSING_TIP if value is None else DEAL_ZERO_TIP
+        return (f"<span class='ffr-deal-empty'>–"
+                f"<span class='ffr-tip' tabindex='0'>?<span class='ffr-tip-pop'>{_html.escape(tip)}</span></span>"
+                "</span>")
+    return _html.escape(ty(value, signed=False))
+
+
+def _val_color(value) -> str:
+    if not value:
+        return ""
+    return " style='color:#1D4ED8;font-weight:700'" if value > 0 else " style='color:#DC2626;font-weight:700'"
+
+
+def _session_table_html(rows: list[dict]) -> str:
+    headers = ("Phiên", "Giá", "% giá", "Ròng", "Cường độ", "Cộng dồn 5", "Cộng dồn 20",
+               "Chuỗi", "Room đã dùng", "Thoả thuận")
+    head_html = "".join(f"<th>{h}</th>" for h in headers)
+    body_rows = []
+    for p in reversed(rows):
+        body_rows.append(
+            "<tr>"
+            f"<td>{_html.escape(date_short(p['date']))}</td>"
+            f"<td>{_html.escape(vn_number(p['close_adj'], 0))}</td>"
+            f"<td{_val_color(p['pct_change'])}>{_html.escape(pct(p['pct_change']))}</td>"
+            f"<td{_val_color(p['net_val'])}>{_html.escape(ty(p['net_val']))}</td>"
+            f"<td>{_html.escape(pct(p['net_intensity']))}</td>"
+            f"<td>{_html.escape(ty(p['cum_net_5']))}</td>"
+            f"<td>{_html.escape(ty(p['cum_net_20']))}</td>"
+            f"<td>{_html.escape(streak(p['streak']))}</td>"
+            f"<td>{_html.escape(pct(p['room_used_pct'], signed=False))}</td>"
+            f"<td>{_deal_cell(p['deal_val'])}</td>"
+            "</tr>"
+        )
+    return (f"<div class='ffr-table-wrap'><table class='ffr-table'>"
+            f"<thead><tr>{head_html}</tr></thead><tbody>{''.join(body_rows)}</tbody></table></div>")
+
+
 with st.expander("Bảng số liệu từng phiên", icon=":material/table:"):
-    st.dataframe(pd.DataFrame([{
-        "Phiên": date_short(p["date"]), "Giá": vn_number(p["close_adj"], 0), "% giá": pct(p["pct_change"]),
-        "Ròng": ty(p["net_val"]), "Cường độ": pct(p["net_intensity"]), "Cộng dồn 5": ty(p["cum_net_5"]),
-        "Cộng dồn 20": ty(p["cum_net_20"]), "Chuỗi": streak(p["streak"]),
-        "Room đã dùng": pct(p["room_used_pct"], signed=False), "Thoả thuận": ty(p["deal_val"], signed=False),
-    } for p in reversed(points)]), hide_index=True, width="stretch")
+    st.html(_session_table_html(points))

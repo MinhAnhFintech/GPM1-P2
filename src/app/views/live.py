@@ -13,9 +13,14 @@ from src.app.api_client import ApiError
 from src.app.formatting import date_label, date_short, pct, ty, vn_number
 
 mode = common.theme_mode()
-st.header("Trong phiên")
-st.caption("Diễn biến từng phút, chỉ có ở những ngày máy bật trong giờ giao dịch (tuỳ chọn). Các trang khác dùng số "
-           "liệu cuối ngày, luôn đầy đủ.")
+common.hero_banner(
+    "RA-ĐA TRONG PHIÊN · WEBSOCKET",
+    "Diễn biến khối ngoại trong phiên",
+    "Cập nhật từng phút cho những ngày máy bật trong giờ giao dịch (tuỳ chọn). Các trang khác dùng số cuối ngày, luôn đầy đủ.",
+    dot_color="#059669",
+    chips=["Realtime 30s", "room.VN30@*"],
+    variant="live",
+)
 
 try:
     recorded = common.fetch("/flow/intraday-days")["data"]
@@ -116,11 +121,13 @@ def live_panel(day: str, symbol: str) -> None:
                 icon=":material/upload_file:")
     total = sum(r["net_val"] or 0 for r in rows)
     flag =next((r["session_flag"] for r in rows if r["session_flag"]), None)
+    buy_cnt = sum((r["net_val"] or 0) > 0 for r in rows)
+    sell_cnt = sum((r["net_val"] or 0) < 0 for r in rows)
+    live_tone = common.flow_tone(total)
     k1, k2, k3, k4 = st.columns(4)
-    common.kpi(k1, "Khối ngoại ròng từ đầu phiên", ty(total), help=common.HELP["net"])
-    common.kpi(k2, "Số mã mua / bán ròng", f"{sum((r['net_val'] or 0) > 0 for r in rows)} / "
-                                           f"{sum((r['net_val'] or 0) < 0 for r in rows)}",
-               f"{len(rows)} mã có dữ liệu")
+    common.kpi(k1, "Khối ngoại ròng từ đầu phiên", ty(total), help=common.HELP["net"],
+               tone=live_tone, badge="Mua ròng" if live_tone == "buy" else "Bán ròng" if live_tone == "sell" else "Cân bằng")
+    common.kpi(k2, "Số mã mua / bán ròng", f"{buy_cnt} / {sell_cnt}", f"{len(rows)} mã có dữ liệu")
     try:
         live = common.fetch_live("/market/live", index="VNINDEX", date=day)
         common.kpi(k3, "VNINDEX", vn_number(live["value"], 2), f"{pct(live['pct'])} so với tham chiếu")
@@ -128,7 +135,8 @@ def live_panel(day: str, symbol: str) -> None:
         common.kpi(k3, "VNINDEX", "–", "Chưa có bản tin chỉ số")
     common.kpi(k4, "Cập nhật lúc", str(snap["as_of"])[11:19] if snap["as_of"] else "–",
                f"Đợt giao dịch: {flag or '–'}",
-               help="ATO: mở cửa · LO: khớp lệnh liên tục · ATC: đóng cửa · C: đã đóng cửa.")
+               help="ATO: mở cửa · LO: khớp lệnh liên tục · ATC: đóng cửa · C: đã đóng cửa.", icon="clock")
+    common.balance_bar(buy_cnt, sell_cnt, len(rows))
     alerts_panel(day)
     left, right = st.columns([1, 1.4])
     with left.container(border=True):
@@ -138,7 +146,7 @@ def live_panel(day: str, symbol: str) -> None:
         st.markdown(f"**{symbol}: ròng cộng dồn theo thời gian**")
         points = common.fetch_live(f"/flow/intraday/{symbol}", date=day)["data"]
         if points:
-            st.plotly_chart(charts.intraday_line(points, mode), width="stretch", config={"displayModeBar": False})
+            st.plotly_chart(charts.intraday_line(points, mode), width="stretch", config=charts.INTERACTIVE_CONFIG)
         else:
             st.caption(f"Chưa có bản tin của {symbol}.")
     with st.expander("Bảng số liệu", icon=":material/table:"):

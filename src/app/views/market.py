@@ -13,7 +13,14 @@ mode = common.theme_mode()
 if day is None:
     st.stop()
 
-st.header("Bối cảnh thị trường")
+common.hero_banner(
+    "BỐI CẢNH TOÀN SÀN · HOSE",
+    "Bối cảnh thị trường",
+    "Theo dõi diễn biến VNINDEX / VN30 cùng dòng tiền khối ngoại, tự doanh và độ rộng toàn thị trường.",
+    dot_color="#D97706",
+    chips=["VNINDEX / VN30", "Khối ngoại & Tự doanh"],
+    variant="market",
+)
 c1, c2, _ = st.columns([1, 1.3, 2])
 index = c1.segmented_control("Chỉ số", ["VNINDEX", "VN30"], default="VNINDEX", key="mk_index") or "VNINDEX"
 months = c2.segmented_control("Khoảng thời gian", [3, 6, 12], default=6, format_func=lambda m: f"{m} tháng",
@@ -34,14 +41,20 @@ common.kpi(m1, f"{index} · {date_short(last['date'])}", vn_number(last["close"]
            f"{pct(last['pct'])} so với phiên trước")
 common.kpi(m2, "Khối ngoại ròng toàn sàn", ty(last["foreign_net_val"]),
            f"Tự doanh công ty chứng khoán ròng: {ty(last['prop_net_val'])}",
-           help="Toàn bộ cổ phiếu trên sàn, không chỉ VN30.")
+           help="Toàn bộ cổ phiếu trên sàn, không chỉ VN30.",
+           tone=common.flow_tone(last["foreign_net_val"]))
 common.kpi(m3, "Số mã tăng / giảm / đứng giá",
            f"{last['advances']} / {last['declines']} / {last['unchanged']}" if last["advances"] is not None else "–",
            None if last["advances"] is not None else "SSI không có số liệu này cho chỉ số VN30",
-           help="Độ rộng thị trường: nhiều mã tăng hơn giảm cho thấy sức mạnh lan toả.")
+           help="Độ rộng thị trường: nhiều mã tăng hơn giảm cho thấy sức mạnh lan toả.", icon="layers")
+if last["advances"] is not None and last["declines"] is not None:
+    breadth_total = (last["advances"] or 0) + (last["declines"] or 0) + (last["unchanged"] or 0)
+    common.balance_bar(last["advances"], last["declines"], breadth_total,
+                       buy_label="Tăng giá", sell_label="Giảm giá", flat_label="Đứng giá")
 
 with st.container(border=True):
-    st.plotly_chart(charts.market_panels(rows, index, mode), width="stretch", config={"displayModeBar": False})
+    st.plotly_chart(charts.market_panels(rows, index, mode), width="stretch", config=charts.INTERACTIVE_CONFIG)
+    st.caption("Kéo thanh trượt phía dưới hoặc bấm 1T / 3T / 6T / Tất cả để xem chi tiết · Nhấp đúp để đặt lại khung.")
 
 with st.expander("Bảng số liệu", icon=":material/table:"):
     st.dataframe(pd.DataFrame([{

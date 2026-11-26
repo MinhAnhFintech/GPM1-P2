@@ -58,5 +58,5 @@ kéo dài. Ngưỡng xem ở `GET /alerts/config`.
 
 ### Màu sắc
 
-Xanh lam = mua ròng, đỏ = bán ròng, xám = cân bằng. Cặp màu đã được kiểm tra độ phân biệt cho người mù màu ở cả nền
-sáng và nền tối. Mỗi biểu đồ có bảng số liệu tương ứng trong mục "Bảng số liệu".
+Xanh lam đậm = mua ròng, đỏ = bán ròng, xám = cân bằng; màu chàm dùng cho các nút và điều khiển giao diện. Bảng màu
+được thiết kế tối ưu độ tương phản trên nền sáng. Mỗi biểu đồ có bảng số liệu tương ứng trong mục "Bảng số liệu".

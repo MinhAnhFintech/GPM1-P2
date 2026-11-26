@@ -182,6 +182,17 @@ def test_live_page_marks_imported_day(monkeypatch):
     assert len(at.info) == 1 and "bộ ghi khác" in at.info[0].value
 
 
+def test_resolve_trading_day_snaps_weekends_and_holidays():
+    from src.app.common import resolve_trading_day
+
+    days = ["2026-11-25", "2026-11-23", "2026-11-20"]
+    assert resolve_trading_day(date(2026, 11, 25), days) == "2026-11-25"
+    assert resolve_trading_day(date(2026, 11, 24), days) == "2026-11-23"  # ngày nghỉ/thiếu → lùi phiên trước
+    assert resolve_trading_day(date(2026, 11, 22), days) == "2026-11-20"  # Chủ Nhật → thứ Sáu
+    assert resolve_trading_day(date(2026, 11, 10), days) == "2026-11-20"  # trước ngày cũ nhất → ngày cũ nhất
+    assert resolve_trading_day(None, days) == "2026-11-25"
+
+
 def test_sidebar_hides_session_without_foreign_flow_yet(monkeypatch):
     """17/11/2026 16:21: SSI đã có chỉ số phiên 17/11 nhưng chưa có số khối ngoại → không chọn sẵn phiên đó."""
     from pathlib import Path
@@ -204,6 +215,8 @@ def test_sidebar_hides_session_without_foreign_flow_yet(monkeypatch):
     at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "src/app/streamlit_app.py"), default_timeout=30)
     at.run()
     assert not at.exception
-    box = at.sidebar.selectbox(key="day")
-    assert box.value == "2026-11-16" and list(box.options) == ["Thứ Hai, 16/11/2026", "Thứ Sáu, 13/11/2026"]
+    picker = at.sidebar.date_input(key="day_picker")
+    assert picker.value == date(2026, 11, 16)
+    assert picker.min_value == date(2026, 11, 13) and picker.max_value == date(2026, 11, 16)
+    assert at.session_state["day"] == "2026-11-16"
     assert any("SSI chưa công bố số khối ngoại" in c.value and "17/11/2026" in c.value for c in at.sidebar.caption)

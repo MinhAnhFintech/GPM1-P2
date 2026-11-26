@@ -8,17 +8,31 @@ from src.app import common
 from src.app.api_client import ApiError
 from src.app.formatting import pct, vn_number
 
-st.header("Phương pháp và thuật ngữ")
+import html as _html
 
-st.subheader("Thuật ngữ cho người mới")
+common.hero_banner(
+    "TÀI LIỆU & KIỂM CHỨNG · MINH BẠCH",
+    "Phương pháp và thuật ngữ",
+    "Định nghĩa chỉ báo, quy tắc cảnh báo, đánh giá ngoài mẫu mô hình Isolation Forest và giới hạn dữ liệu.",
+    dot_color="#0284C7",
+    chips=["Công thức không nhìn trước", "Kiểm chứng ngoài mẫu"],
+    variant="method",
+)
+
+common.section_title("Thuật ngữ cho người mới")
 cols = st.columns(2)
 for i, (term, meaning) in enumerate(common.GLOSSARY):
-    with cols[i % 2].container(border=True):
-        st.markdown(f"**{term}**  \n{meaning}")
+    cols[i % 2].html(
+        "<div class='ffr-glossary'>"
+        f"<div class='ffr-glossary-head'><span class='ffr-glossary-term'>{_html.escape(term)}</span>"
+        f"<span class='ffr-glossary-idx'>{i + 1:02d}</span></div>"
+        f"<div class='ffr-glossary-desc'>{_html.escape(meaning)}</div></div>"
+    )
 
-st.markdown((Path(__file__).resolve().parents[1] / "method.md").read_text(encoding="utf-8"))
+with st.container(border=True):
+    st.markdown((Path(__file__).resolve().parents[1] / "method.md").read_text(encoding="utf-8"))
 
-st.subheader("Đánh giá mô hình học máy (ngoài mẫu)")
+common.section_title("Đánh giá mô hình học máy (ngoài mẫu)", "So sánh Isolation Forest với baseline z-score trên cùng tỷ lệ gắn cờ.")
 try:
     ev = common.fetch("/anomaly/evaluation")
 except ApiError as err:

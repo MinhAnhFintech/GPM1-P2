@@ -1,0 +1,19 @@
+# Chia sẻ dashboard qua ngrok (CHỈ mở dashboard:8502; KHÔNG mở api:8001 hay Postgres).
+# 1. Lấy authtoken tại https://dashboard.ngrok.com/get-started/your-authtoken
+# 2. Thêm NGROK_AUTHTOKEN=<token> vào file .env (không commit .env)
+# 3. Bật ngrok (không khởi động lại recorder hay các dịch vụ khác):
+#      docker compose -f docker-compose.yml -f docker-compose.ngrok.yml up -d --no-deps ngrok
+# 4. Lấy link chia sẻ: mở http://127.0.0.1:4040 hoặc chạy:
+#      curl -s http://127.0.0.1:4040/api/tunnels | grep -o 'https://[^"]*ngrok[^"]*' | head -n 1
+# 5. Tắt chia sẻ khi xong:
+#      docker compose -f docker-compose.yml -f docker-compose.ngrok.yml stop ngrok
+services:
+  ngrok:
+    image: ngrok/ngrok:latest
+    restart: unless-stopped
+    env_file: .env
+    command: ["http", "dashboard:8502"]
+    ports:
+      - "127.0.0.1:4040:4040"
+    depends_on:
+      - dashboard

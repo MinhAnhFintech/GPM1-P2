@@ -9,23 +9,68 @@ from plotly.subplots import make_subplots
 from src.app.formatting import ty, vn_number
 
 PALETTE = {
-    "light": {"buy": "#2a78d6", "sell": "#e34948", "mid": "#f0efec", "line": "#2a78d6",
-              "grid": "#e1e0d9", "axis": "#c3c2b7", "muted": "#898781", "ink": "#52514e"},
-    "dark": {"buy": "#3987e5", "sell": "#e66767", "mid": "#383835", "line": "#3987e5",
-             "grid": "#2c2c2a", "axis": "#383835", "muted": "#898781", "ink": "#c3c2b7"},
+    "light": {"buy": "#1D4ED8", "buy_soft": "#60A5FA", "sell": "#DC2626", "sell_soft": "#F87171",
+              "mid": "#F1F5F9", "line": "#1E40AF", "plot_bg": "#F8FAFF",
+              "fill": "rgba(29,78,216,0.16)", "grid": "#CBD5E1", "axis": "#64748B",
+              "muted": "#1E293B", "ink": "#0B1220", "hover_bg": "#FFFFFF", "hover_border": "#93C5FD"},
+    "dark": {"buy": "#3987e5", "buy_soft": "#60a5fa", "sell": "#e66767", "sell_soft": "#f87171",
+             "mid": "#383835", "line": "#3987e5", "plot_bg": "rgba(0,0,0,0)",
+             "fill": "rgba(57,135,229,0.12)", "grid": "#2c2c2a", "axis": "#383835",
+             "muted": "#898781", "ink": "#c3c2b7", "hover_bg": "#1a1a19", "hover_border": "#383835"},
 }
-FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
+FONT = '"Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif'
+
+# Cấu hình tương tác mượt cho biểu đồ chuỗi thời gian: ẩn nút kéo hộp dễ gây zoom nhầm, luôn có nút Đặt lại & tải PNG.
+INTERACTIVE_CONFIG = {
+    "displayModeBar": "hover",
+    "displaylogo": False,
+    "scrollZoom": False,
+    "modeBarButtonsToRemove": ["zoom2d", "select2d", "lasso2d", "autoScale2d", "toggleSpikelines"],
+}
+STATIC_CONFIG = {"displayModeBar": False, "scrollZoom": False}
+
+_RANGE_BUTTONS = [
+    dict(count=1, label="1T", step="month", stepmode="backward"),
+    dict(count=3, label="3T", step="month", stepmode="backward"),
+    dict(count=6, label="6T", step="month", stepmode="backward"),
+    dict(step="all", label="Tất cả"),
+]
+
+
+def _configure_timeseries(fig: go.Figure, c: dict, last_row: int, tick_fmt: str = "%d/%m") -> go.Figure:
+    """Chuẩn hoá biểu đồ thời gian: kéo ngang (pan), khoá trục Y khỏi lạc khung, bỏ khoảng trống cuối tuần, có thanh trượt."""
+    fig.update_layout(dragmode="pan", hovermode="x unified", margin=dict(l=10, r=12, t=52, b=14))
+    fig.update_yaxes(fixedrange=True)
+    fig.update_xaxes(
+        tickformat=tick_fmt, hoverformat="%d/%m/%Y",
+        rangebreaks=[dict(bounds=["sat", "mon"])],
+        showspikes=True, spikemode="across", spikesnap="cursor",
+        spikethickness=1, spikecolor=c["axis"], spikedash="dot",
+    )
+    fig.update_xaxes(
+        rangeselector=dict(
+            buttons=_RANGE_BUTTONS, bgcolor="#EEF2FF", activecolor="#4F46E5",
+            font=dict(color="#1E293B", size=11), bordercolor="#C7D2FE", borderwidth=1, y=1.08, x=0,
+        ),
+        row=1, col=1,
+    )
+    fig.update_xaxes(
+        rangeslider=dict(visible=True, thickness=0.06, bgcolor="#F1F5F9", bordercolor="#CBD5E1", borderwidth=1),
+        row=last_row, col=1,
+    )
+    return fig
 
 
 def _layout(fig: go.Figure, c: dict, height: int) -> go.Figure:
     fig.update_layout(
-        height=height, margin=dict(l=8, r=8, t=28, b=8), font=dict(family=FONT, color=c["ink"], size=12),
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", showlegend=False, bargap=0.25,
-        hoverlabel=dict(font=dict(family=FONT)),
+        height=height, margin=dict(l=10, r=12, t=28, b=12), font=dict(family=FONT, color=c["ink"], size=12),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor=c["plot_bg"], showlegend=False, bargap=0.3,
+        hoverlabel=dict(bgcolor=c["hover_bg"], bordercolor=c["hover_border"],
+                        font=dict(family=FONT, color=c["ink"], size=12)),
     )
     fig.update_xaxes(showgrid=False, linecolor=c["axis"], tickfont=dict(color=c["muted"]), zeroline=False)
-    fig.update_yaxes(gridcolor=c["grid"], gridwidth=1, linecolor=c["axis"], tickfont=dict(color=c["muted"]),
-                     zeroline=True, zerolinecolor=c["axis"], zerolinewidth=1)
+    fig.update_yaxes(gridcolor=c["grid"], gridwidth=1, griddash="dot", linecolor=c["axis"],
+                     tickfont=dict(color=c["muted"]), zeroline=True, zerolinecolor=c["axis"], zerolinewidth=1)
     return fig
 
 
@@ -43,17 +88,17 @@ def ranking_bars(rows: list[dict], side: str, mode: str = "light") -> go.Figure:
     peak = max(values, default=1) or 1
     fig = go.Figure(go.Bar(
         x=values, y=[r["symbol"] for r in rows], orientation="h",
-        marker=dict(color=c["buy"] if side == "buy" else c["sell"], cornerradius=4),
+        marker=dict(color=c["buy"] if side == "buy" else c["sell"], cornerradius=7),
         text=[ty(r["net_val"]) for r in rows], textposition="outside", cliponaxis=False,
-        textfont=dict(color=c["ink"]),
+        textfont=dict(color=c["ink"], size=12),
         customdata=[[r.get("sector") or "–", vn_number(r.get("net_intensity"), 2, True)] for r in rows],
         hovertemplate="<b>%{y}</b> · %{customdata[0]}<br>Ròng %{text}<br>Cường độ %{customdata[1]}%<extra></extra>",
     ))
-    fig = _layout(fig, c, height=max(220, 34 * len(rows) + 40))
-    fig.update_xaxes(title_text=f"tỷ đồng ({'mua' if side == 'buy' else 'bán'} ròng)",
+    fig = _layout(fig, c, height=max(230, 36 * len(rows) + 42))
+    fig.update_xaxes(title_text=f"Tỷ đồng ({'mua' if side == 'buy' else 'bán'} ròng)",
                      title_font=dict(color=c["muted"]), showgrid=True, gridcolor=c["grid"],
-                     range=[0, peak * 1.25])  # chừa chỗ cho nhãn ở đầu thanh dài nhất
-    fig.update_yaxes(showgrid=False, zeroline=False)
+                     range=[0, peak * 1.38], fixedrange=True)  # khoá zoom tránh bấm nhầm lệch trục
+    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(color=c["ink"], size=12), fixedrange=True)
     return fig
 
 
@@ -65,42 +110,52 @@ def sector_heatmap(h: dict, mode: str = "light") -> go.Figure:
     labels = [[ty(None if v is None else v * 1e9) for v in row] for row in z]
     fig = go.Figure(go.Heatmap(
         z=z, x=[f"{str(d)[8:10]}/{str(d)[5:7]}" for d in h["dates"]], y=h["sectors"], zmid=0, zmin=-peak, zmax=peak,
-        colorscale=[[0, c["sell"]], [0.5, c["mid"]], [1, c["buy"]]], xgap=2, ygap=2,
+        colorscale=[[0, c["sell"]], [0.28, c["sell_soft"]], [0.5, c["mid"]], [0.72, c["buy_soft"]], [1, c["buy"]]],
+        xgap=4, ygap=4,
         customdata=labels, hovertemplate="<b>%{y}</b><br>%{x}<br>Ròng %{customdata}<extra></extra>",
-        colorbar=dict(title=dict(text="tỷ đồng", side="right"), thickness=10, outlinewidth=0,
+        colorbar=dict(title=dict(text="Tỷ đồng", side="right"), thickness=8, len=0.84, outlinewidth=0,
                       tickfont=dict(color=c["muted"])),
     ))
-    fig = _layout(fig, c, height=max(260, 30 * len(h["sectors"]) + 80))
-    fig.update_yaxes(autorange="reversed", showgrid=False, zeroline=False)
-    fig.update_xaxes(type="category", tickangle=0, nticks=10)
+    fig = _layout(fig, c, height=max(280, 34 * len(h["sectors"]) + 85))
+    fig.update_yaxes(autorange="reversed", showgrid=False, zeroline=False, fixedrange=True)
+    fig.update_xaxes(type="category", tickangle=0, nticks=10, fixedrange=True)
     return fig
 
 
-def symbol_panels(points: list[dict], symbol: str, mode: str = "light") -> go.Figure:
-    """4 ô chung trục thời gian: ròng theo phiên, luỹ kế 20 phiên, giá điều chỉnh, % room đã dùng."""
+def symbol_panels(points: list[dict], symbol: str, mode: str = "light", view: str = "all") -> go.Figure:
+    """Biểu đồ theo mã: xem đủ 4 ô ('all'), hoặc tách gọn 2 ô ('flow' = ròng+luỹ kế, 'price' = giá+room)."""
     c = PALETTE[mode]
     dates = [p["date"] for p in points]
-    fig = make_subplots(rows=4, cols=1, shared_xaxes=True, vertical_spacing=0.06, row_heights=[0.32, 0.24, 0.24, 0.2],
-                        subplot_titles=("Ròng mỗi phiên (tỷ đồng)", "Ròng cộng dồn 20 phiên (tỷ đồng)",
-                                        "Giá đóng cửa điều chỉnh (đồng)", "Room khối ngoại đã dùng (%)"))
     net = [p["net_val"] for p in points]
-    fig.add_trace(go.Bar(x=dates, y=[None if v is None else v / 1e9 for v in net],
-                         marker=dict(color=_sign_colors(net, c), cornerradius=2),
-                         customdata=[ty(v) for v in net], hovertemplate="%{x}<br>Ròng %{customdata}<extra></extra>"),
-                  row=1, col=1)
     cum = [p["cum_net_20"] for p in points]
-    fig.add_trace(go.Scatter(x=dates, y=[None if v is None else v / 1e9 for v in cum], mode="lines",
-                             line=dict(color=c["line"], width=2), customdata=[ty(v) for v in cum],
-                             hovertemplate="%{x}<br>Cộng dồn 20 phiên %{customdata}<extra></extra>"), row=2, col=1)
-    fig.add_trace(go.Scatter(x=dates, y=[p["close_adj"] for p in points], mode="lines",
-                             line=dict(color=c["line"], width=2),
-                             hovertemplate="%{x}<br>Giá %{y:,.0f} đ<extra></extra>"), row=3, col=1)
-    fig.add_trace(go.Scatter(x=dates, y=[p["room_used_pct"] for p in points], mode="lines",
-                             line=dict(color=c["line"], width=2),
-                             hovertemplate="%{x}<br>Room đã dùng %{y:.2f}%<extra></extra>"), row=4, col=1)
-    fig = _layout(fig, c, height=760)
-    fig.update_layout(hovermode="x unified")
-    fig.update_xaxes(tickformat="%d/%m", hoverformat="%d/%m/%Y")  # tránh tên tháng tiếng Anh
+    traces = {
+        "net": ("Ròng mỗi phiên (tỷ đồng)", go.Bar(
+            x=dates, y=[None if v is None else v / 1e9 for v in net],
+            marker=dict(color=_sign_colors(net, c), cornerradius=3),
+            customdata=[ty(v) for v in net], hovertemplate="%{x}<br>Ròng %{customdata}<extra></extra>")),
+        "cum": ("Ròng cộng dồn 20 phiên (tỷ đồng)", go.Scatter(
+            x=dates, y=[None if v is None else v / 1e9 for v in cum], mode="lines",
+            line=dict(color=c["line"], width=2.2), customdata=[ty(v) for v in cum],
+            hovertemplate="%{x}<br>Cộng dồn 20 phiên %{customdata}<extra></extra>")),
+        "price": ("Giá đóng cửa điều chỉnh (đồng)", go.Scatter(
+            x=dates, y=[p["close_adj"] for p in points], mode="lines",
+            line=dict(color="#7C3AED", width=2.2),
+            hovertemplate="%{x}<br>Giá %{y:,.0f} đ<extra></extra>")),
+        "room": ("Room khối ngoại đã dùng (%)", go.Scatter(
+            x=dates, y=[p["room_used_pct"] for p in points], mode="lines",
+            line=dict(color="#0284C7", width=2.2),
+            hovertemplate="%{x}<br>Room đã dùng %{y:.2f}%<extra></extra>")),
+    }
+    groups = {"flow": ("net", "cum"), "price": ("price", "room"), "all": ("net", "cum", "price", "room")}
+    keys = groups.get(view, groups["all"])
+    heights = [0.55, 0.45] if len(keys) == 2 else [0.32, 0.24, 0.24, 0.20]
+    fig = make_subplots(rows=len(keys), cols=1, shared_xaxes=True,
+                        vertical_spacing=0.1 if len(keys) == 2 else 0.065,
+                        row_heights=heights, subplot_titles=[traces[k][0] for k in keys])
+    for idx, k in enumerate(keys, 1):
+        fig.add_trace(traces[k][1], row=idx, col=1)
+    fig = _layout(fig, c, height=480 if len(keys) == 2 else 780)
+    fig = _configure_timeseries(fig, c, last_row=len(keys), tick_fmt="%d/%m")
     fig.update_annotations(font=dict(size=12, color=c["ink"]), x=0, xanchor="left")
     return fig
 
@@ -116,9 +171,9 @@ def intraday_bars(rows: list[dict], mode: str = "light") -> go.Figure:
         hovertemplate="<b>%{y}</b><br>Ròng từ đầu phiên %{customdata}<extra></extra>",
     ))
     fig = _layout(fig, c, height=max(260, 22 * len(rows) + 60))
-    fig.update_xaxes(title_text="tỷ đồng", title_font=dict(color=c["muted"]), showgrid=True, gridcolor=c["grid"],
-                     zeroline=True, zerolinecolor=c["axis"])
-    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(size=11, color=c["muted"]))
+    fig.update_xaxes(title_text="Tỷ đồng", title_font=dict(color=c["muted"]), showgrid=True, gridcolor=c["grid"],
+                     zeroline=True, zerolinecolor=c["axis"], fixedrange=True)
+    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(size=11, color=c["muted"]), fixedrange=True)
     return fig
 
 
@@ -128,12 +183,14 @@ def intraday_line(points: list[dict], mode: str = "light") -> go.Figure:
     nets = [p["net_val"] for p in points]
     fig = go.Figure(go.Scatter(
         x=[p["ts"] for p in points], y=[None if v is None else v / 1e9 for v in nets], mode="lines",
-        line=dict(color=c["line"], width=2, shape="hv"), customdata=[ty(v) for v in nets],
+        line=dict(color=c["line"], width=2.2, shape="hv"), fill="tozeroy", fillcolor=c["fill"],
+        customdata=[ty(v) for v in nets],
         hovertemplate="%{x|%H:%M:%S}<br>Ròng từ đầu phiên %{customdata}<extra></extra>",
     ))
     fig = _layout(fig, c, height=320)
+    fig.update_layout(dragmode="pan")
     fig.update_xaxes(tickformat="%H:%M")
-    fig.update_yaxes(title_text="tỷ đồng", title_font=dict(color=c["muted"]))
+    fig.update_yaxes(title_text="Tỷ đồng", title_font=dict(color=c["muted"]), fixedrange=True)
     return fig
 
 
@@ -143,15 +200,16 @@ def market_panels(rows: list[dict], index: str, mode: str = "light") -> go.Figur
     dates = [r["date"] for r in rows]
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.1, row_heights=[0.55, 0.45],
                         subplot_titles=(f"{index} (điểm)", "Khối ngoại ròng toàn sàn (tỷ đồng)"))
-    fig.add_trace(go.Scatter(x=dates, y=[r["close"] for r in rows], mode="lines", line=dict(color=c["line"], width=2),
+    # Không dùng fill='tozeroy' cho chỉ số (trục Y không bắt đầu từ 0 → dễ tô xanh đặc cả khung khi phóng to).
+    fig.add_trace(go.Scatter(x=dates, y=[r["close"] for r in rows], mode="lines",
+                             line=dict(color=c["line"], width=2.4),
                              customdata=[vn_number(r.get("pct"), 2, True) for r in rows],
                              hovertemplate="%{x}<br>%{y:,.2f} điểm (%{customdata}%)<extra></extra>"), row=1, col=1)
     fnet = [r["foreign_net_val"] for r in rows]
     fig.add_trace(go.Bar(x=dates, y=[None if v is None else v / 1e9 for v in fnet],
-                         marker=dict(color=_sign_colors(fnet, c), cornerradius=2), customdata=[ty(v) for v in fnet],
+                         marker=dict(color=_sign_colors(fnet, c), cornerradius=3), customdata=[ty(v) for v in fnet],
                          hovertemplate="%{x}<br>Khối ngoại ròng %{customdata}<extra></extra>"), row=2, col=1)
-    fig = _layout(fig, c, height=480)
-    fig.update_layout(hovermode="x unified")
-    fig.update_xaxes(tickformat="%d/%m/%Y", hoverformat="%d/%m/%Y")
+    fig = _layout(fig, c, height=520)
+    fig = _configure_timeseries(fig, c, last_row=2, tick_fmt="%d/%m/%Y")
     fig.update_annotations(font=dict(size=12, color=c["ink"]), x=0, xanchor="left")
     return fig

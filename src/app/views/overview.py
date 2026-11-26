@@ -33,7 +33,9 @@ def pdf_report(day: str) -> None:
                                on_click="ignore", type="primary")
 
 
-st.header(f"Tổng quan · {date_label(day)}")
+common.hero_banner("TỔNG QUAN PHIÊN · VN30", f"Tổng quan · {date_label(day)}",
+                   "Dòng tiền khối ngoại toàn rổ VN30, xếp hạng mã dẫn dắt và phân bổ theo ngành ICB.",
+                   chips=["VN30 · HOSE", "SSI API v3"])
 pdf_report(day)
 
 try:
@@ -43,24 +45,32 @@ except ApiError as err:
     common.show_error(err, "Không tải được tổng quan")
     st.stop()
 
-with st.container(border=True):
-    st.markdown(narrative.session_summary(s, len(alerts)))
+net_tone = common.flow_tone(s["total_net_val"])
+common.summary_box(narrative.session_summary(s, len(alerts)), tone=net_tone)
 
 k1, k2, k3, k4 = st.columns(4)
-common.kpi(k1, "Khối ngoại ròng trên VN30", ty(s["total_net_val"]),
-           f"Thoả thuận cả rổ: {ty(s['total_deal_val'], signed=False)}", help=common.HELP["net"])
+net_badge = "Mua ròng" if net_tone == "buy" else "Bán ròng" if net_tone == "sell" else "Cân bằng"
+common.kpi(k1, "Khối ngoại ròng VN30", ty(s["total_net_val"]),
+           f"Thoả thuận cả rổ: {ty(s['total_deal_val'], signed=False)}", help=common.HELP["net"],
+           tone=net_tone, badge=net_badge)
 common.kpi(k2, "Số mã mua / bán ròng", f"{s['net_buy_count']} / {s['net_sell_count']}", f"trên {s['symbols']} mã",
-           help="Số mã khối ngoại mua nhiều hơn bán / bán nhiều hơn mua trong phiên.")
+           help="Số mã khối ngoại mua nhiều hơn bán / bán nhiều hơn mua trong phiên.", icon="pulse")
 buy, sell = s.get("top_buy_sector"), s.get("top_sell_sector")
-common.kpi(k3, "Ngành được mua nhiều nhất", buy["sector"] if buy else "–",
+common.kpi(k3, "Ngành mua nhiều nhất", buy["sector"] if buy else "–",
            f"Ròng {ty(buy['net_val'])}" if buy else "Không ngành nào mua ròng",
-           help="Ngành (theo chuẩn ICB) có tổng ròng dương lớn nhất trong phiên.", text=True)
-common.kpi(k4, "Ngành bị bán nhiều nhất", sell["sector"] if sell else "–",
+           help="Ngành (theo chuẩn ICB) có tổng ròng dương lớn nhất trong phiên.", text=True,
+           tone="buy" if buy else "neutral", badge="Dẫn đầu mua" if buy else None, icon="layers")
+common.kpi(k4, "Ngành bán nhiều nhất", sell["sector"] if sell else "–",
            f"Ròng {ty(sell['net_val'])}" if sell else "Không ngành nào bán ròng",
-           help="Ngành có tổng ròng âm lớn nhất trong phiên.", text=True)
+           help="Ngành có tổng ròng âm lớn nhất trong phiên.", text=True,
+           tone="sell" if sell else "neutral", badge="Áp lực bán" if sell else None, icon="layers")
+
+common.balance_bar(s["net_buy_count"], s["net_sell_count"], s["symbols"])
+common.high_alerts_strip(alerts)
 
 # ---------------------------------------------------------------------- xếp hạng
-st.subheader("Mã được mua và bán ròng nhiều nhất")
+common.section_title("Mã được mua và bán ròng nhiều nhất",
+                     "So sánh quy mô dòng tiền từng mã VN30; bấm một dòng ở bảng bên dưới để mở chi tiết.")
 c1, c2, _ = st.columns([1.3, 1, 2])
 window = c1.segmented_control("Cộng dồn", [1, 5, 20], default=1, format_func=lambda w: f"{w} phiên",
                               help=common.HELP["window"], key="ov_window") or 1
@@ -73,7 +83,12 @@ try:
         rows = common.fetch("/flow/ranking", date=day, side=side, window=window, limit=top_n)["data"]
         tables[side] = rows
         with col.container(border=True):
-            st.markdown(f"**{title} · {window} phiên**")
+            dot_cls = "ffr-dot-buy" if side == "buy" else "ffr-dot-sell"
+            st.html(
+                f"<div class='ffr-card-head'>"
+                f"<span class='ffr-card-title'><span class='{dot_cls}'></span>{title}</span>"
+                f"<span class='ffr-card-tag'>Top {len(rows)} · {window} phiên</span></div>"
+            )
             if rows:
                 st.plotly_chart(charts.ranking_bars(rows, side, mode), width="stretch",
                                 config={"displayModeBar": False}, key=f"rank-{side}")
@@ -120,12 +135,13 @@ def missing_note(table: pd.DataFrame) -> None:
     if any("GVR" in members.get(name, []) for name in gaps.index):
         note += (" GVR: SSI báo room khối ngoại bằng 0 (đã hết room), nên khối ngoại không mua thêm được, chỉ thỉnh "
                  "thoảng bán ra; phiên không có lệnh bán nào thì ô để trống.")
-    with st.container(border=True):
-        st.markdown("**Ghi chú: ô \"–\" là gì?**\n\n" + "\n".join(lines))
+    with st.popover(f'Ghi chú: ô "–" là gì? ({len(gaps)} ngành)', icon=":material/help:"):
+        st.markdown("**Ngành có ô trống trong khoảng đang xem**\n\n" + "\n".join(lines))
         st.caption(note)
 
 
-st.subheader("Dòng tiền khối ngoại theo ngành")
+common.section_title("Dòng tiền khối ngoại theo ngành",
+                     "Bản đồ nhiệt tổng ròng các mã VN30 theo từng nhóm ngành ICB qua thời gian.")
 heat_days = st.segmented_control("Khoảng thời gian", [20, 60, 120], default=20,
                                  format_func=lambda d: f"{d} ngày", key="ov_heat") or 20
 try:
@@ -134,7 +150,7 @@ try:
         with st.container(border=True):
             st.plotly_chart(charts.sector_heatmap(heat, mode), width="stretch", config={"displayModeBar": False})
             st.caption("Mỗi ô là tổng ròng của các mã VN30 trong ngành ở một phiên. Xanh = mua ròng, đỏ = bán ròng, "
-                       "xám = cân bằng. Ô trống: xem ghi chú dưới bảng số liệu.")
+                       "xám = cân bằng. Ô trống: bấm nút Ghi chú bên dưới.")
         with st.expander("Bảng số liệu theo ngành (tỷ đồng)", icon=":material/table:"):
             table = pd.DataFrame(heat["values"], index=heat["sectors"], columns=[str(d)[5:] for d in heat["dates"]])
             st.dataframe((table / 1e9).style.format(precision=1, na_rep="–"), width="stretch")

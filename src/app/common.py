@@ -1,9 +1,12 @@
 """Phần dùng chung giữa các trang dashboard: gọi API, thẻ số liệu, thông báo lỗi, chuyển trang."""
+import html
+import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import streamlit as st
 
+from src.app import theme
 from src.app.api_client import ApiClient, ApiError
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -13,8 +16,8 @@ LEVELS = ("high", "medium", "low")
 LEVEL_LABEL = {"high": "Cao", "medium": "Trung bình", "low": "Thấp"}
 LEVEL_ICON = {"high": ":material/error:", "medium": ":material/warning:", "low": ":material/info:"}
 LEVEL_BADGE = {"high": "red", "medium": "orange", "low": "gray"}
-# Nền nhạt cho ô "Mức" trong bảng (luôn kèm chữ, không chỉ màu). Bán trong suốt nên hợp cả nền sáng lẫn tối.
-LEVEL_TINT = {"high": "rgba(208,59,59,0.20)", "medium": "rgba(236,131,90,0.22)", "low": "rgba(250,178,25,0.20)"}
+# Nền nhạt cho ô "Mức" trong bảng (luôn kèm chữ, không chỉ màu). Dịu mắt trên nền trắng sáng.
+LEVEL_TINT = {"high": "rgba(220,38,38,0.12)", "medium": "rgba(234,88,12,0.13)", "low": "rgba(202,138,4,0.14)"}
 SOURCE_LABEL = {"zscore": "Thống kê (z-score)", "rule": "Luật", "iforest": "Học máy"}
 
 HELP = {
@@ -64,25 +67,132 @@ def fetch_live(path: str, **params):
 
 
 def theme_mode() -> str:
-    try:
-        return "dark" if st.context.theme.type == "dark" else "light"
-    except AttributeError:
-        return "light"
+    """Luôn trả 'light' để đồng nhất biểu đồ với nền sáng trong .streamlit/config.toml."""
+    return "light"
 
 
-def kpi(col, label: str, value: str, note: str | None = None, help: str | None = None, text: bool = False) -> None:
-    """Thẻ số liệu có viền. Ghi chú nằm trong thẻ (không dùng delta của st.metric: mũi tên sai chiều với dấu −).
+def flow_tone(value: float | int | None) -> str:
+    """Chiều dòng tiền → tone màu ('buy' / 'sell' / 'neutral') cho KPI và khung tóm tắt."""
+    if value is None or value == 0:
+        return "neutral"
+    return "buy" if value > 0 else "sell"
 
-    text=True cho giá trị là chữ dài (tên ngành): cho xuống dòng thay vì bị st.metric cắt thành "Thực phẩ…"."""
-    with col.container(border=True):
-        if text:
-            st.caption(label, help=help)
-            st.markdown(f"<div style='font-size:1.55rem;line-height:1.25;margin:-0.35rem 0 0.25rem'>{value}</div>",
-                        unsafe_allow_html=True)
-        else:
-            st.metric(label, value, help=help)
-        if note:
-            st.caption(note)
+
+def hero_banner(eyebrow: str, title: str, subtitle: str | None = None, dot_color: str = "#2563EB",
+                chips: list[str] | None = None, variant: str = "overview") -> None:
+    """Tiêu đề đầu trang kiểu editorial với tông màu đặc trưng riêng theo từng tab."""
+    sub_html = f"<div class='ffr-hero-sub'>{html.escape(subtitle)}</div>" if subtitle else ""
+    chips_html = (
+        "<div class='ffr-hero-chips'>"
+        + "".join(f"<span class='ffr-chip'>{html.escape(c)}</span>" for c in chips)
+        + "</div>"
+    ) if chips else ""
+    st.html(
+        f"<div class='ffr-hero theme-{html.escape(variant)}'>{theme.HERO_WATERMARK_SVG}"
+        f"<div class='ffr-hero-top'>"
+        f"<div class='ffr-hero-eyebrow'>"
+        f"<span class='ffr-hero-dot' style='background:{dot_color}'></span>{html.escape(eyebrow)}</div>"
+        f"{chips_html}</div>"
+        f"<div class='ffr-hero-title'>{html.escape(title)}</div>"
+        f"{sub_html}</div>"
+    )
+
+
+def section_title(title: str, subtitle: str | None = None) -> None:
+    """Tiêu đề phân khu có vạch nhấn dọc gọn gàng."""
+    sub_html = f"<div class='ffr-section-sub'>{html.escape(subtitle)}</div>" if subtitle else ""
+    st.html(
+        f"<div class='ffr-section'>"
+        f"<div class='ffr-section-bar'></div>"
+        f"<div><div class='ffr-section-title'>{html.escape(title)}</div>{sub_html}</div>"
+        f"</div>"
+    )
+
+
+def balance_bar(buy_count: int, sell_count: int, total: int,
+                buy_label: str = "Mua ròng", sell_label: str = "Bán ròng", flat_label: str = "Cân bằng") -> None:
+    """Thanh tỷ trọng số mã mua / cân bằng / bán (hoặc tăng / đứng / giảm)."""
+    if total <= 0:
+        return
+    flat = max(0, total - buy_count - sell_count)
+    b_pct = round(buy_count / total * 100)
+    s_pct = round(sell_count / total * 100)
+    f_pct = max(0, 100 - b_pct - s_pct)
+    flat_note = f"<span style='color:#64748B'>{html.escape(flat_label)}: {flat} ({f_pct}%)</span>" if flat else ""
+    st.html(
+        "<div class='ffr-balance'>"
+        "<div class='ffr-balance-meta'>"
+        f"<span style='color:#1D4ED8'>{html.escape(buy_label)}: {buy_count} mã ({b_pct}%)</span>"
+        f"{flat_note}"
+        f"<span style='color:#DC2626'>{html.escape(sell_label)}: {sell_count} mã ({s_pct}%)</span>"
+        "</div>"
+        "<div class='ffr-balance-track'>"
+        f"<div class='ffr-balance-buy' style='width:{b_pct}%'></div>"
+        f"<div class='ffr-balance-flat' style='width:{f_pct}%'></div>"
+        f"<div class='ffr-balance-sell' style='width:{s_pct}%'></div>"
+        "</div></div>"
+    )
+
+
+def kpi(col, label: str, value: str, note: str | None = None, help: str | None = None, text: bool = False,
+        tone: str | None = None, badge: str | None = None, icon: str | None = None) -> None:
+    """Thẻ KPI Bento đồng đều chiều cao, nền chuyển sắc nhẹ, biểu tượng SVG và chữ số đơn cách."""
+    t = tone or "neutral"
+    color = theme.TONE_COLOR.get(t, theme.TONE_COLOR["neutral"])
+    top_border = theme.TONE_BORDER.get(t, theme.TONE_BORDER["neutral"])
+    bg_pill, fg_pill, bd_pill = theme.TONE_PILL.get(t, theme.TONE_PILL["neutral"])
+    ico_key = icon or ("up" if t == "buy" else "down" if t == "sell" else "pulse")
+    ico_svg = theme.KPI_ICONS.get(ico_key, theme.KPI_ICONS["pulse"])
+    ico_html = f"<span class='ffr-kpi-ico' style='background:{bg_pill};color:{fg_pill}'>{ico_svg}</span>"
+    value_cls = "ffr-kpi-value is-text" if text else "ffr-kpi-value"
+    right_html = ""
+    if badge:
+        right_html = (f"<span class='ffr-kpi-pill' style='background:{bg_pill};color:{fg_pill};border:1px solid {bd_pill}'>"
+                      f"{html.escape(badge)}</span>")
+    elif help:
+        right_html = f"<span class='ffr-kpi-help' title='{html.escape(help)}'>?</span>"
+    title_attr = f" title='{html.escape(help)}'" if help else ""
+    note_html = f"<div class='ffr-kpi-note'>{html.escape(str(note))}</div>" if note else "<div class='ffr-kpi-note'>&nbsp;</div>"
+    col.html(
+        f"<div class='ffr-kpi tone-{t}' style='border-top-color:{top_border}'{title_attr}>"
+        f"<div class='ffr-kpi-head'>"
+        f"<span class='ffr-kpi-label-wrap'>{ico_html}<span class='ffr-kpi-label'>{html.escape(label)}</span></span>"
+        f"{right_html}</div>"
+        f"<div class='{value_cls}' style='color:{color}'>{html.escape(str(value))}</div>"
+        f"{note_html}</div>"
+    )
+
+
+def high_alerts_strip(alerts: list[dict]) -> None:
+    """Dải cảnh báo mức Cao nổi bật ngay trên trang Tổng quan (không tốn thêm lời gọi API)."""
+    if not alerts:
+        return
+    chips = []
+    for a in alerts[:4]:
+        is_buy = a.get("direction") == "buy"
+        sym_color = "#1D4ED8" if is_buy else "#DC2626"
+        side_txt = "Mua ròng" if is_buy else "Bán ròng"
+        reason = a["reasons"][0]["text"] if a.get("reasons") else SOURCE_LABEL.get(a.get("source", ""), "")
+        chips.append(
+            f"<span class='ffr-alert-chip'>"
+            f"<span class='ffr-alert-sym' style='color:{sym_color}'>{html.escape(a['symbol'])}</span>"
+            f"<span>{side_txt} · {html.escape(reason)}</span></span>"
+        )
+    more = f" · +{len(alerts) - 4} cảnh báo khác" if len(alerts) > 4 else ""
+    st.html(
+        "<div class='ffr-alert-strip'>"
+        f"<div class='ffr-alert-strip-head'><span>Tín hiệu bất thường mức Cao ({len(alerts)}{more})</span>"
+        "<span>Xem đầy đủ ở trang Cảnh báo</span></div>"
+        f"<div class='ffr-alert-items'>{''.join(chips)}</div></div>"
+    )
+
+
+def summary_box(markdown_text: str, tone: str = "neutral") -> None:
+    """Khung câu tóm tắt đầu trang, vạch nhấn và sắc nền nhẹ theo chiều dòng tiền."""
+    border = theme.TONE_BORDER.get(tone, theme.TONE_BORDER["neutral"])
+    rendered = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", html.escape(markdown_text))
+    st.markdown(f"<div class='ffr-summary tone-{tone}' style='border-left-color:{border}'>{rendered}</div>",
+                unsafe_allow_html=True)
 
 
 def show_error(err: ApiError, where: str = "") -> None:
@@ -98,6 +208,15 @@ def show_error(err: ApiError, where: str = "") -> None:
 
 def selected_day() -> str | None:
     return st.session_state.get("day")
+
+
+def resolve_trading_day(picked: date | None, trading_days: list[str]) -> str:
+    """Ánh xạ ngày chọn trên lịch sang phiên giao dịch gần nhất không sau ngày đó (khi chọn cuối tuần/ngày lễ)."""
+    if picked is None:
+        return max(trading_days)
+    target = picked.isoformat()
+    earlier = [d for d in trading_days if d <= target]
+    return max(earlier) if earlier else min(trading_days)
 
 
 def go_symbol(symbol: str) -> None:

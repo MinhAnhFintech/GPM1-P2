@@ -1,5 +1,5 @@
-# Giao diện dashboard. Màu chủ đạo xám slate trung tính: xanh lam / đỏ chỉ dành cho dữ liệu mua / bán ròng,
-# không dùng cho nút, tab, lựa chọn (mặc định của Streamlit là đỏ, dễ đọc nhầm thành "bán ròng").
+# Giao diện dashboard — luôn dùng chế độ Sáng (light) sắc nét, độ tương phản cao.
+# Màu chủ đạo chàm đậm (#3730A3) cho điều khiển; xanh lam đậm = mua ròng, đỏ thẫm = bán ròng.
 
 [client]
 toolbarMode = "viewer"          # ẩn nút Deploy và menu dành cho nhà phát triển
@@ -8,25 +8,16 @@ toolbarMode = "viewer"          # ẩn nút Deploy và menu dành cho nhà phát
 gatherUsageStats = false
 
 [theme]
+base = "light"
+primaryColor = "#4F46E5"
+backgroundColor = "#EBF2FC"
+secondaryBackgroundColor = "#E0E9F8"
+textColor = "#0B1220"
+borderColor = "#C7D2FE"
 baseRadius = "medium"
 showSidebarBorder = true
 
-[theme.light]
-primaryColor = "#475569"
-backgroundColor = "#f9f9f7"
-secondaryBackgroundColor = "#f0efec"
-textColor = "#0b0b0b"
-borderColor = "#e1e0d9"
-
-[theme.light.sidebar]
-backgroundColor = "#fcfcfb"
-
-[theme.dark]
-primaryColor = "#94a3b8"
-backgroundColor = "#0d0d0d"
-secondaryBackgroundColor = "#1a1a19"
-textColor = "#f0efec"
-borderColor = "#2c2c2a"
-
-[theme.dark.sidebar]
-backgroundColor = "#141413"
+[theme.sidebar]
+backgroundColor = "#F5F8FD"
+secondaryBackgroundColor = "#E6EEF8"
+borderColor = "#CBD5E1"
