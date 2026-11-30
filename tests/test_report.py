@@ -51,7 +51,7 @@ def make_service(tmp_path, quality=None) -> ReportService:
     alerts.replace_range(DAY, DAY, ["zscore"], [Alert(
         date=DAY, symbol="FPT", level="high", source="zscore", direction="buy", score=3.2,
         reasons=[{"indicator": "zscore", "value": 3.2, "threshold": 2.0, "level": "high",
-                  "text": "Ròng 20,0 tỷ, z = 3,20 so với 20 phiên trước"}])])
+                  "text": "Ròng 20.000.000.000 đ, z = 3,20 so với 20 phiên trước"}])])
     anomaly = AnomalyService(daily, MemoryIndexRepository(), securities, MemoryModelRunRepository(), alerts, tmp_path)
     return ReportService(daily, securities, FlowService(daily, securities), AlertService(daily, securities, alerts),
                          anomaly, quality or (lambda d: {"messages": 0}),
@@ -80,11 +80,15 @@ def test_daily_pdf_is_a_pdf_with_vietnamese_text(client):
     text = _text(res.content)
     for expected in ("Báo cáo khối ngoại VN30", "Khối ngoại mua", "Khối ngoại ròng", "Thứ Hai, 16/11/2026",
                      "Top 5 mã được mua ròng", "Công nghệ", "Ngân hàng", "Thống kê (z-score)",
-                     "Ròng 20,0 tỷ, z = 3,20", "chưa có mô hình học máy", "Mã thiếu số liệu khối ngoại: GVR",
+                     "Ròng 20.000.000.000 đ, z = 3,20", "chưa có mô hình học máy", "Mã thiếu số liệu khối ngoại: GVR",
                      "Tạo lúc 16:05 16/11/2026"):
         assert expected in text, expected
-    # số kiểu Việt Nam, cùng helper với dashboard: mua 35,0 tỷ; bán 52,4 tỷ; ròng −17,4 tỷ (GVR trống không tính)
-    assert "35,0 tỷ" in text and "52,4 tỷ" in text and "−17,4 tỷ" in text
+    # giải thích con số: dấu, đơn vị, bối cảnh dài hạn, bảng cách đọc (cùng nội dung với dashboard)
+    for expected in ("số âm (đỏ) là bán ròng", "Đơn vị: đồng", "Bối cảnh: Từ", "Cách đọc số liệu", "Room đã dùng",
+                     "Khối ngoại trên rổ VN30 theo từng năm"):
+        assert expected in text, expected
+    # số đồng đầy đủ kiểu Việt Nam, cùng helper với dashboard (GVR trống không tính)
+    assert "35.000.000.000 đ" in text and "52.380.200.000 đ" in text and "−17.380.200.000 đ" in text
 
 
 def test_latest_day_when_date_omitted(client):
@@ -134,6 +138,10 @@ class FakeApi:
                               "net_sell_count": 1, "symbols": 2, "top_buy_sector": None, "top_sell_sector": None},
             "/flow/ranking": {"data": [row] if params.get("side") == "buy" else []},
             "/flow/sector-heatmap": {"sectors": [], "dates": [], "values": []},
+            "/flow/net-history": {"as_of": str(DAY), "start": str(DAY), "end": str(DAY), "sessions": 1,
+                                  "net_sell_sessions": 1, "net_buy_sessions": 0, "total_net_val": -17.4e9,
+                                  "years": [{"year": 2026, "sessions": 1, "net_sell_sessions": 1,
+                                             "net_buy_sessions": 0, "total_net_val": -17.4e9}]},
         }.get(path, {"data": []})
 
     def get_bytes(self, path, **params):

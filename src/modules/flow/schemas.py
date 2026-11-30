@@ -72,6 +72,26 @@ class IntradayAlertOut(BaseModel):
     source: str | None = None
 
 
+class YearNet(BaseModel):
+    year: int
+    sessions: int
+    net_sell_sessions: int
+    net_buy_sessions: int
+    total_net_val: int
+
+
+class NetHistoryOut(BaseModel):
+    """Bối cảnh dài hạn: ròng cả rổ VN30 từng phiên, từ đầu dữ liệu tới `end`."""
+    as_of: date | None
+    start: date                  # phiên đầu tiên có số khối ngoại
+    end: date
+    sessions: int
+    net_sell_sessions: int
+    net_buy_sessions: int
+    total_net_val: int
+    years: list[YearNet]
+
+
 class HeatmapOut(BaseModel):
     as_of: date | None
     sectors: list[str]

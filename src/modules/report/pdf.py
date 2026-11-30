@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING
 from fpdf import FPDF, XPos, YPos
 from fpdf.fonts import FontFace
 
+from src.core import explain
 from src.core.config import ROOT
-from src.core.formatting import date_label, date_short, pct, streak, ty, vn_number
+from src.core.formatting import date_label, date_short, pct, streak, vnd, vn_number
 
 if TYPE_CHECKING:
     from src.modules.report.service import DailyReport
@@ -66,6 +67,7 @@ def render(report: DailyReport) -> bytes:
     _alerts(pdf, report)
     _anomalies(pdf, report)
     _quality(pdf, report)
+    _reading_guide(pdf, report)
     _boxed_text(pdf, DISCLAIMER, fill=SURFACE, text_color=MUTED, size=7.8, line_h=4.5, pad=(1.8, 2.8))
     return bytes(pdf.output())
 
@@ -105,16 +107,16 @@ def _overview(pdf: _Pdf, r: DailyReport) -> None:
     pdf.set_fill_color(*ZEBRA)
     pdf.set_line_width(0.22)
     pdf.set_font(FAMILY, "", 8.5)
-    with pdf.table(col_widths=(2.2, 1.3, 2.2, 1.3), text_align=("LEFT", "RIGHT", "LEFT", "RIGHT"),
+    with pdf.table(col_widths=(1.9, 1.6, 1.9, 1.6), text_align=("LEFT", "RIGHT", "LEFT", "RIGHT"),
                    line_height=5.4, width=pdf.epw, borders_layout="ALL", padding=(1.6, 2.4),
                    first_row_as_headings=False, cell_fill_color=ZEBRA, cell_fill_mode="ROWS") as t:
         for left_lbl, left_val, left_st, right_lbl, right_val, right_st in (
-            ("Khối ngoại mua", ty(r.total_buy, signed=False), FontFace(emphasis="BOLD", color=INK),
+            ("Khối ngoại mua", vnd(r.total_buy, signed=False), FontFace(emphasis="BOLD", color=INK),
              "Số mã mua ròng / bán ròng", f"{r.net_buy_count} / {r.net_sell_count}", FontFace(emphasis="BOLD")),
-            ("Khối ngoại bán", ty(r.total_sell, signed=False), FontFace(emphasis="BOLD", color=INK),
+            ("Khối ngoại bán", vnd(r.total_sell, signed=False), FontFace(emphasis="BOLD", color=INK),
              "Mã có số liệu", f"{r.symbols_with_data} / {r.symbols_expected}", FontFace(emphasis="BOLD")),
-            ("Khối ngoại ròng (mua − bán)", ty(r.total_net), _sign_style(r.total_net),
-             "Thoả thuận cả rổ (mọi nhà đầu tư)", ty(r.total_deal, signed=False), None),
+            ("Khối ngoại ròng (mua − bán)", vnd(r.total_net), _sign_style(r.total_net),
+             "Thoả thuận cả rổ (mọi nhà đầu tư)", vnd(r.total_deal, signed=False), None),
         ):
             row = t.row()
             row.cell(left_lbl, style=FontFace(emphasis="BOLD") if "ròng (" in left_lbl else None)
@@ -122,7 +124,14 @@ def _overview(pdf: _Pdf, r: DailyReport) -> None:
             row.cell(right_lbl)
             row.cell(right_val, style=right_st)
     pdf.ln(1.5)
-    _note(pdf, "Số khối ngoại của SSI gồm cả giao dịch thoả thuận. Tổng mua/bán tính trên các mã có đủ số liệu.")
+    _note(pdf, "Ròng = mua − bán: số dương (xanh) là mua ròng, số âm (đỏ) là bán ròng. Đơn vị: đồng. "
+               "Số khối ngoại của SSI gồm cả giao dịch thoả thuận. Tổng mua/bán tính trên các mã có đủ số liệu.")
+    if r.history:
+        h = r.history
+        pdf.ln(1.2)
+        _boxed_text(pdf, "Bối cảnh: " + explain.history_context(h.start, h.end, h.sessions, h.net_sell_sessions,
+                                                                h.net_buy_sessions, h.total_net_val),
+                    fill=SURFACE, text_color=SLATE, size=8.0, line_h=4.6, pad=(1.8, 2.8))
 
 
 def _kpi_cards(pdf: _Pdf, r: DailyReport) -> None:
@@ -131,9 +140,9 @@ def _kpi_cards(pdf: _Pdf, r: DailyReport) -> None:
     y = pdf.get_y()
     net_color = BUY if (r.total_net or 0) > 0 else SELL if (r.total_net or 0) < 0 else INK
     cards = [
-        ("Khối ngoại ròng", ty(r.total_net), "Mua ròng" if (r.total_net or 0) > 0 else "Bán ròng", net_color),
-        ("Giá trị mua", ty(r.total_buy, signed=False), "Tổng mua VN30", INK),
-        ("Giá trị bán", ty(r.total_sell, signed=False), "Tổng bán VN30", INK),
+        ("Khối ngoại ròng", vnd(r.total_net), "Mua ròng" if (r.total_net or 0) > 0 else "Bán ròng", net_color),
+        ("Giá trị mua", vnd(r.total_buy, signed=False), "Tổng mua VN30", INK),
+        ("Giá trị bán", vnd(r.total_sell, signed=False), "Tổng bán VN30", INK),
         ("Số mã mua / bán", f"{r.net_buy_count} / {r.net_sell_count}",
          f"Có số liệu: {r.symbols_with_data}/{r.symbols_expected}", INK),
     ]
@@ -152,6 +161,9 @@ def _kpi_cards(pdf: _Pdf, r: DailyReport) -> None:
         ):
             pdf.set_xy(cx + 2.6, y + dy)
             pdf.set_font(FAMILY, st, sz)
+            while sz > 7.0 and pdf.get_string_width(txt) > card_w - 5.2:  # số đồng đầy đủ dài: thu chữ cho vừa thẻ
+                sz -= 0.4
+                pdf.set_font(FAMILY, st, sz)
             pdf.set_text_color(*col)
             pdf.cell(card_w - 5.2, lh, txt)
     pdf.set_text_color(*INK)
@@ -191,13 +203,13 @@ def _ranking(pdf: _Pdf, title: str, rows: list) -> None:
     if not rows:
         _note(pdf, "Không có mã nào.")
         return
-    with _table(pdf, (0.65, 2.15, 1.2, 1.05, 1.25, 1.4), ("LEFT", "LEFT", "RIGHT", "RIGHT", "LEFT", "RIGHT")) as t:
+    with _table(pdf, (0.6, 1.9, 1.9, 1.0, 1.2, 1.1), ("LEFT", "LEFT", "RIGHT", "RIGHT", "LEFT", "RIGHT")) as t:
         t.row(["Mã", "Ngành", "Ròng", "Cường độ", "Chuỗi", "Room đã dùng"])
         for x in rows:
             row = t.row()
             row.cell(x.symbol, style=FontFace(emphasis="BOLD", color=INK))
             row.cell(x.sector or "–")
-            row.cell(ty(x.net_val), style=_sign_style(x.net_val))
+            row.cell(vnd(x.net_val), style=_sign_style(x.net_val))
             row.cell(pct(x.net_intensity))
             row.cell(streak(x.streak))
             row.cell(pct(x.room_used_pct, signed=False))
@@ -267,6 +279,32 @@ def _quality(pdf: _Pdf, r: DailyReport) -> None:
                          f"{pct(max(diffs), signed=False)}.")
     _boxed_text(pdf, "\n".join(f"• {line}" for line in lines), fill=WHITE, text_color=INK, size=8.5, line_h=5.0,
                 pad=(2.2, 3.0))
+    pdf.ln(3.5)
+
+
+def _reading_guide(pdf: _Pdf, r: DailyReport) -> None:
+    """Cách đọc số liệu (cùng nội dung với mục "Cách đọc các con số" trên dashboard) + bảng theo năm."""
+    _heading(pdf, "Cách đọc số liệu")
+    with _table(pdf, (1.1, 5.9), ("LEFT", "LEFT")) as t:
+        t.row(["Thuật ngữ", "Cách đọc"])   # _table coi dòng đầu là tiêu đề
+        for term, text in explain.READING_GUIDE:
+            row = t.row()
+            row.cell(term, style=FontFace(emphasis="BOLD", color=INK))
+            row.cell(text)
+    if r.history and r.history.years:
+        pdf.ln(2.5)
+        pdf.set_font(FAMILY, "B", 8.6)
+        pdf.cell(0, 5, "Khối ngoại trên rổ VN30 theo từng năm (tới phiên của báo cáo)",
+                 new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        with _table(pdf, (0.8, 1.0, 1.6, 1.6, 2.4), ("LEFT", "RIGHT", "RIGHT", "RIGHT", "RIGHT")) as t:
+            t.row(["Năm", "Số phiên", "Phiên bán ròng", "Phiên mua ròng", "Tổng ròng"])
+            for y in r.history.years:
+                row = t.row()
+                row.cell(str(y.year), style=FontFace(emphasis="BOLD", color=INK))
+                row.cell(str(y.sessions))
+                row.cell(f"{y.net_sell_sessions} ({round(y.net_sell_sessions / y.sessions * 100)}%)")
+                row.cell(f"{y.net_buy_sessions} ({round(y.net_buy_sessions / y.sessions * 100)}%)")
+                row.cell(vnd(y.total_net_val), style=_sign_style(y.total_net_val))
     pdf.ln(3.5)
 
 

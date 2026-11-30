@@ -540,6 +540,18 @@ header[data-testid="stHeader"] a[href*="phuong-phap"][aria-current="page"] {
   font-size: 1.58rem; font-weight: 700; font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em; line-height: 1.2; margin: 0.45rem 0 0.4rem; color: var(--ffr-ink);
 }
+/* Dòng bối cảnh dài hạn dưới câu tóm tắt (Tổng quan): nền xám nhạt, chữ vừa đọc. */
+.ffr-context {
+  font-family: var(--ffr-font); font-size: 0.86rem; line-height: 1.5; color: #334155;
+  background: #F8FAFC; border: 1px solid #CBD5E1; border-left: 4px solid #64748B; border-radius: 10px;
+  padding: 0.55rem 0.85rem; margin: 0.1rem 0 0.35rem;
+}
+.ffr-context b { color: #0F172A; }
+
+/* Số đồng đầy đủ (vd −990.170.838.450 đ): cỡ chữ theo bề rộng thẻ (container query) để luôn nằm gọn một dòng. */
+.ffr-kpi, .ffr-side-card { container-type: inline-size; }
+.ffr-kpi-value.is-money { white-space: nowrap; font-size: clamp(0.8rem, 8.4cqi, 1.58rem); }
+.ffr-side-val { white-space: nowrap; font-size: clamp(0.8rem, 8.4cqi, 1.28rem) !important; }
 .ffr-kpi-value.is-text {
   font-family: var(--ffr-font); font-size: 1.22rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.28;
 }

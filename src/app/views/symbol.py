@@ -6,7 +6,7 @@ import streamlit as st
 
 from src.app import charts, common, narrative
 from src.app.api_client import ApiError
-from src.app.formatting import as_date, date_short, pct, streak, ty, vn_number
+from src.app.formatting import as_date, date_short, pct, streak, vnd, vn_number
 
 day = common.selected_day()
 mode = common.theme_mode()
@@ -55,10 +55,10 @@ last = points[-1]
 common.summary_box(narrative.symbol_summary(symbol, last), tone=common.flow_tone(last["net_val"]))
 
 m1, m2, m3, m4 = st.columns(4)
-common.kpi(m1, f"Ròng phiên {date_short(last['date'])}", ty(last["net_val"]),
+common.kpi(m1, f"Ròng phiên {date_short(last['date'])}", vnd(last["net_val"]),
            f"Cường độ {pct(last['net_intensity'])}", help=common.HELP["net"],
            tone=common.flow_tone(last["net_val"]))
-common.kpi(m2, "Ròng cộng dồn 20 phiên", ty(last["cum_net_20"]), f"5 phiên: {ty(last['cum_net_5'])}",
+common.kpi(m2, "Ròng cộng dồn 20 phiên", vnd(last["cum_net_20"]), f"5 phiên: {vnd(last['cum_net_5'])}",
            help=common.HELP["window"], tone=common.flow_tone(last["cum_net_20"]), icon="layers")
 common.kpi(m3, "Chuỗi", streak(last["streak"]), help=common.HELP["streak"],
            tone=common.flow_tone(last["streak"]), icon="clock")
@@ -112,7 +112,7 @@ def _deal_cell(value) -> str:
         return (f"<span class='ffr-deal-empty'>–"
                 f"<span class='ffr-tip' tabindex='0'>?<span class='ffr-tip-pop'>{_html.escape(tip)}</span></span>"
                 "</span>")
-    return _html.escape(ty(value, signed=False))
+    return _html.escape(vnd(value, signed=False))
 
 
 def _val_color(value) -> str:
@@ -132,10 +132,10 @@ def _session_table_html(rows: list[dict]) -> str:
             f"<td>{_html.escape(date_short(p['date']))}</td>"
             f"<td>{_html.escape(vn_number(p['close_adj'], 0))}</td>"
             f"<td{_val_color(p['pct_change'])}>{_html.escape(pct(p['pct_change']))}</td>"
-            f"<td{_val_color(p['net_val'])}>{_html.escape(ty(p['net_val']))}</td>"
+            f"<td{_val_color(p['net_val'])}>{_html.escape(vnd(p['net_val']))}</td>"
             f"<td>{_html.escape(pct(p['net_intensity']))}</td>"
-            f"<td>{_html.escape(ty(p['cum_net_5']))}</td>"
-            f"<td>{_html.escape(ty(p['cum_net_20']))}</td>"
+            f"<td>{_html.escape(vnd(p['cum_net_5']))}</td>"
+            f"<td>{_html.escape(vnd(p['cum_net_20']))}</td>"
             f"<td>{_html.escape(streak(p['streak']))}</td>"
             f"<td>{_html.escape(pct(p['room_used_pct'], signed=False))}</td>"
             f"<td>{_deal_cell(p['deal_val'])}</td>"

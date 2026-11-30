@@ -10,7 +10,7 @@ import streamlit as st
 
 from src.app import charts, common
 from src.app.api_client import ApiError
-from src.app.formatting import date_label, date_short, pct, ty, vn_number
+from src.app.formatting import date_label, date_short, pct, vnd, vn_number
 
 mode = common.theme_mode()
 common.hero_banner(
@@ -68,7 +68,7 @@ if recorded:
 
 
 ALERT_HELP = ("Ròng khối ngoại từ đầu phiên của mỗi mã, so với trung bình |ròng| MỘT NGÀY của 20 phiên trước (số cuối "
-              "ngày, không cần lịch sử trong phiên). Gấp ≥ 2 lần: Chú ý · ≥ 3 lần: Mạnh. Bỏ qua mã có ròng dưới 10 tỷ. "
+              "ngày, không cần lịch sử trong phiên). Gấp ≥ 2 lần: Chú ý · ≥ 3 lần: Mạnh. Bỏ qua mã có ròng dưới 10.000.000.000 đ. "
               "Mới giữa phiên đã vượt mức cả ngày là tín hiệu càng mạnh. Đây là thống kê, không phải khuyến nghị.")
 
 
@@ -82,7 +82,7 @@ def alerts_panel(day: str) -> None:
         st.markdown("**:material/campaign: Cảnh báo trong phiên** · so với mức thường ngày của chính mã",
                     help=ALERT_HELP)
         if not alerts:
-            st.caption("Chưa mã nào có ròng từ đầu phiên gấp 2 lần mức trung bình một ngày (và từ 10 tỷ trở lên).")
+            st.caption("Chưa mã nào có ròng từ đầu phiên gấp 2 lần mức trung bình một ngày (và từ 10.000.000.000 đ trở lên).")
             return
         for a in alerts:
             buy = a["side"] == "buy"
@@ -92,8 +92,8 @@ def alerts_panel(day: str) -> None:
                      else f" · vượt ngưỡng từ {at}" if at else "")
             record = f" · **cao hơn mọi phiên trong {a['sessions']} phiên trước**" if a["exceeds_max"] else ""
             st.markdown(f"{badge} **{a['symbol']}** {'mua' if buy else 'bán'} ròng "
-                        f"{ty(abs(a['net_val']), signed=False)} từ đầu phiên, gấp **{vn_number(abs(a['ratio']), 1)} "
-                        f"lần** mức một ngày thường ({ty(a['baseline_abs_net'], signed=False)}){since}{record}")
+                        f"{vnd(abs(a['net_val']), signed=False)} từ đầu phiên, gấp **{vn_number(abs(a['ratio']), 1)} "
+                        f"lần** mức một ngày thường ({vnd(a['baseline_abs_net'], signed=False)}){since}{record}")
 
 
 @st.fragment(run_every="30s" if market_open else None)
@@ -125,7 +125,7 @@ def live_panel(day: str, symbol: str) -> None:
     sell_cnt = sum((r["net_val"] or 0) < 0 for r in rows)
     live_tone = common.flow_tone(total)
     k1, k2, k3, k4 = st.columns(4)
-    common.kpi(k1, "Khối ngoại ròng từ đầu phiên", ty(total), help=common.HELP["net"],
+    common.kpi(k1, "Khối ngoại ròng từ đầu phiên", vnd(total), help=common.HELP["net"],
                tone=live_tone, badge="Mua ròng" if live_tone == "buy" else "Bán ròng" if live_tone == "sell" else "Cân bằng")
     common.kpi(k2, "Số mã mua / bán ròng", f"{buy_cnt} / {sell_cnt}", f"{len(rows)} mã có dữ liệu")
     try:
@@ -151,8 +151,8 @@ def live_panel(day: str, symbol: str) -> None:
             st.caption(f"Chưa có bản tin của {symbol}.")
     with st.expander("Bảng số liệu", icon=":material/table:"):
         st.dataframe(pd.DataFrame([{
-            "Mã": r["symbol"], "Cập nhật": str(r["ts"])[11:19], "Mua": ty(r["fbuy_val"], signed=False),
-            "Bán": ty(r["fsell_val"], signed=False), "Ròng": ty(r["net_val"]),
+            "Mã": r["symbol"], "Cập nhật": str(r["ts"])[11:19], "Mua": vnd(r["fbuy_val"], signed=False),
+            "Bán": vnd(r["fsell_val"], signed=False), "Ròng": vnd(r["net_val"]),
             "Room còn lại": vn_number(r["room_left"], 0), "Đợt": r["session_flag"],
         } for r in rows]), hide_index=True, width="stretch")
     with st.expander("Chất lượng dữ liệu", icon=":material/fact_check:"):

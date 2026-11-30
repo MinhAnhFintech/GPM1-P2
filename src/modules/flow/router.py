@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from src import container
 from src.core.schemas import ListOut
 from src.modules.flow.schemas import (FlowPointOut, FlowSummaryOut, HeatmapOut, IntradayAlertOut, IntradayPointOut,
-                                      RankingRow)
+                                      NetHistoryOut, RankingRow)
 from src.modules.flow.service import FlowService
 
 router = APIRouter(prefix="/flow", tags=["flow"])
@@ -15,6 +15,13 @@ router = APIRouter(prefix="/flow", tags=["flow"])
 def summary(date: date | None = None, service: FlowService = Depends(container.flow_service)):
     """3 KPI cho dashboard. Bỏ trống `date` = phiên mới nhất."""
     return service.summary(date)
+
+
+@router.get("/net-history", response_model=NetHistoryOut)
+def net_history(end: date | None = None, service: FlowService = Depends(container.flow_service)):
+    """Bối cảnh dài hạn: ròng cả rổ VN30 từng phiên từ đầu dữ liệu tới `end` (mặc định phiên mới nhất):
+    số phiên mua / bán ròng và tổng ròng, cả giai đoạn và từng năm."""
+    return service.net_history(end)
 
 
 @router.get("/ranking", response_model=ListOut[RankingRow])

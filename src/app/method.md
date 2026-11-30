@@ -3,7 +3,7 @@
 - **SSI Developer API v3** (chỉ đọc dữ liệu thị trường): `securitiesSummary` cho dữ liệu từng phiên của từng mã,
   `indexSummary` cho chỉ số, `securitiesByBoard?index=VN30` cho thành phần rổ và mã ngành ICB.
 - Dữ liệu cập nhật sau mỗi phiên bằng `python -m scripts.backfill --days 10`.
-- Đơn vị: tiền tính bằng **đồng** (hiển thị tỷ đồng), khối lượng tính bằng **cổ phiếu**, thời gian theo giờ Việt Nam.
+- Đơn vị: tiền tính bằng **đồng** (hiển thị đủ số, đúng như SSI trả về), khối lượng tính bằng **cổ phiếu**, thời gian theo giờ Việt Nam.
 
 ### Chỉ báo
 

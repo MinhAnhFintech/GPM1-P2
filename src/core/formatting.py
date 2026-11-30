@@ -1,4 +1,4 @@
-"""Định dạng số và ngày kiểu Việt Nam: dấu phẩy thập phân, dấu chấm phân nhóm, đơn vị tỷ đồng, dd/mm/yyyy.
+"""Định dạng số và ngày kiểu Việt Nam: dấu phẩy thập phân, dấu chấm phân nhóm, tiền ghi đủ số đồng, dd/mm/yyyy.
 
 Hàm thuần, dùng chung cho dashboard (src/app/formatting.py export lại) và báo cáo PDF (src/modules/report).
 """
@@ -35,9 +35,9 @@ def vn_number(value: float | None, decimals: int = 1, signed: bool = False) -> s
     return ("+" + text) if signed and value > 0 else text
 
 
-def ty(value: int | float | None, decimals: int = 1, signed: bool = True) -> str:
-    """Đồng → 'x,y tỷ'."""
-    return "–" if value is None else f"{vn_number(value / 1e9, decimals, signed)} tỷ"
+def vnd(value: int | float | None, signed: bool = True) -> str:
+    """Đồng → số đầy đủ, dấu chấm phân nhóm: −990.170.838.450 đ (đúng số SSI trả, không làm tròn sang tỷ)."""
+    return "–" if value is None else f"{vn_number(round(value), 0, signed)} đ"
 
 
 def pct(value: float | None, decimals: int = 2, signed: bool = True) -> str:

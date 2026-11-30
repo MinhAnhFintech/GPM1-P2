@@ -145,6 +145,8 @@ def kpi(col, label: str, value: str, note: str | None = None, help: str | None =
     ico_svg = theme.KPI_ICONS.get(ico_key, theme.KPI_ICONS["pulse"])
     ico_html = f"<span class='ffr-kpi-ico' style='background:{bg_pill};color:{fg_pill}'>{ico_svg}</span>"
     value_cls = "ffr-kpi-value is-text" if text else "ffr-kpi-value"
+    if str(value).endswith(" đ"):  # số đồng đầy đủ (18–20 ký tự): co chữ theo bề rộng thẻ, không xuống dòng
+        value_cls += " is-money"
     right_html = ""
     if badge:
         right_html = (f"<span class='ffr-kpi-pill' style='background:{bg_pill};color:{fg_pill};border:1px solid {bd_pill}'>"

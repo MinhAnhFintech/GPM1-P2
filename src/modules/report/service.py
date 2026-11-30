@@ -15,7 +15,7 @@ from src.modules.alert.schemas import AlertOut
 from src.modules.alert.service import AlertService
 from src.modules.anomaly.schemas import AnomalyScoreOut
 from src.modules.anomaly.service import AnomalyService
-from src.modules.flow.schemas import RankingRow
+from src.modules.flow.schemas import NetHistoryOut, RankingRow
 from src.modules.flow.service import FlowService
 from src.modules.report import pdf
 from src.repositories.base import DailyForeignRepository, SecurityRepository
@@ -44,6 +44,7 @@ class DailyReport:
     anomaly_note: str | None = None   # lý do không có phần học máy (chưa có mô hình…)
     intraday: dict | None = None      # kết quả recorder.quality.check_day, None nếu không đọc được
     sectors: dict[str, str | None] = field(default_factory=dict)
+    history: NetHistoryOut | None = None   # bối cảnh dài hạn tới phiên này (vì sao số âm nhiều); None nếu lỗi
 
 
 class ReportService:
@@ -79,7 +80,7 @@ class ReportService:
             top_buy=self._flow.ranking(day, "buy", TOP_N, 1).data,
             top_sell=self._flow.ranking(day, "sell", TOP_N, 1).data,
             alerts=self._alerts.list(day).data,   # luôn truyền ngày cụ thể (bỏ trống = ngày có cảnh báo mới nhất)
-            **self._anomalies(day), intraday=self._intraday(day), sectors=sectors,
+            **self._anomalies(day), intraday=self._intraday(day), sectors=sectors, history=self._history(day),
         )
 
     def pdf(self, day: date | None = None) -> tuple[date, bytes]:
@@ -96,6 +97,13 @@ class ReportService:
             if err.code in ("no_model", "model_missing"):
                 return {"anomalies": None, "anomaly_note": "chưa có mô hình học máy đã huấn luyện."}
             return {"anomalies": None, "anomaly_note": err.message}
+
+    def _history(self, day: date) -> NetHistoryOut | None:
+        try:
+            return self._flow.net_history(day)
+        except AppError as err:   # phần phụ: thiếu bối cảnh không được làm hỏng báo cáo
+            log.warning("Không tính được bối cảnh dài hạn tới %s: %s", day, err.message)
+            return None
 
     def _intraday(self, day: date) -> dict | None:
         if self._quality is None:

@@ -18,7 +18,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 from src.app import common, theme  # noqa: E402
 from src.app.api_client import ApiError  # noqa: E402
-from src.app.formatting import date_label, date_short, ty  # noqa: E402
+from src.app.formatting import date_label, date_short, vnd  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 st.set_page_config(page_title="Ra-đa khối ngoại VN30", page_icon=":material/radar:", layout="wide")
@@ -124,15 +124,15 @@ def session_pulse(day: str) -> None:
     sec_lines = []
     if buy_sec:
         sec_lines.append(f"<span><strong style='color:#1D4ED8'>↗</strong> {html.escape(buy_sec['sector'])} "
-                         f"({html.escape(ty(buy_sec['net_val']))})</span>")
+                         f"({html.escape(vnd(buy_sec['net_val']))})</span>")
     if sell_sec:
         sec_lines.append(f"<span><strong style='color:#DC2626'>↘</strong> {html.escape(sell_sec['sector'])} "
-                         f"({html.escape(ty(sell_sec['net_val']))})</span>")
+                         f"({html.escape(vnd(sell_sec['net_val']))})</span>")
     sec_html = f"<div class='ffr-side-sectors'>{''.join(sec_lines)}</div>" if sec_lines else ""
     st.html(
         f"<div class='ffr-side-card tone-{tone}'>"
         f"<div class='ffr-side-kicker'><span>Nhịp phiên VN30</span><span>{date_short(day)}</span></div>"
-        f"<div class='ffr-side-val' style='color:{val_color}'>{html.escape(ty(s['total_net_val']))}</div>"
+        f"<div class='ffr-side-val' style='color:{val_color}'>{html.escape(vnd(s['total_net_val']))}</div>"
         f"<div class='ffr-side-bar'>"
         f"<div class='ffr-balance-buy' style='width:{b_pct}%'></div>"
         f"<div class='ffr-balance-flat' style='width:{f_pct}%'></div>"
@@ -192,7 +192,7 @@ def sidebar_legend() -> None:
         "<span class='ffr-legend-item'><span style='width:9px;height:9px;border-radius:99px;background:#DC2626;display:inline-block'></span>Bán ròng</span>"
         "<span class='ffr-legend-item'><span style='width:9px;height:9px;border-radius:99px;background:#94A3B8;display:inline-block'></span>Cân bằng</span>"
         "</div>"
-        "<div>Rổ 30 cổ phiếu VN30 (HOSE) · Đơn vị: tỷ đồng · Giờ Việt Nam (UTC+7).</div>"
+        "<div>Rổ 30 cổ phiếu VN30 (HOSE) · Đơn vị: đồng · Giờ Việt Nam (UTC+7).</div>"
         "<div class='ffr-legend-foot'>Công cụ phân tích dữ liệu thị trường — không phải khuyến nghị đầu tư.</div>"
         "</div>"
     )

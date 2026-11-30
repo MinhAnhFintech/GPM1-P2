@@ -56,7 +56,7 @@ def evaluate(points: list[FlowPoint], config: AlertConfig, start: date | None = 
         if z is not None and abs(z) >= config.z_threshold:
             level = "high" if abs(z) >= config.z_high else "medium"
             reasons.append(_reason("zscore", round(z, 2), config.z_threshold, level,
-                                   f"Ròng {_ty(p.net_val)}, z = {_num(z, 2)} so với {config.window} phiên trước"))
+                                   f"Ròng {_vnd(p.net_val)}, z = {_num(z, 2)} so với {config.window} phiên trước"))
         run = abs(p.streak)
         if run >= config.streak_min and run % config.streak_min == 0:
             level = "medium" if run >= 2 * config.streak_min else "low"
@@ -95,5 +95,6 @@ def _num(value: float, decimals: int) -> str:
     return ("−" if value < 0 else "") + text
 
 
-def _ty(value: int | None) -> str:
-    return "–" if value is None else f"{_num(value / 1e9, 1)} tỷ"
+def _vnd(value: int | None) -> str:
+    """Số đồng đầy đủ: −449.950.400.250 đ."""
+    return "–" if value is None else f"{_num(round(value), 0)} đ"

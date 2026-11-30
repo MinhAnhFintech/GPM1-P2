@@ -1,4 +1,5 @@
 """Trang Tổng quan: câu tóm tắt → 4 thẻ số liệu → mã mua/bán ròng nhiều nhất (bấm để xem chi tiết) → ngành."""
+import html
 from datetime import timedelta
 
 import pandas as pd
@@ -6,7 +7,8 @@ import streamlit as st
 
 from src.app import charts, common, narrative
 from src.app.api_client import ApiError
-from src.app.formatting import as_date, date_label, pct, streak, ty
+from src.app.formatting import as_date, date_label, pct, streak, vn_number, vnd
+from src.core import explain
 
 day = common.selected_day()
 mode = common.theme_mode()
@@ -48,20 +50,45 @@ except ApiError as err:
 net_tone = common.flow_tone(s["total_net_val"])
 common.summary_box(narrative.session_summary(s, len(alerts)), tone=net_tone)
 
+
+def reading_guide(day: str) -> None:
+    """Bối cảnh dài hạn (vì sao số âm nhiều) + cách đọc các con số. Lỗi ở đây không làm hỏng trang."""
+    try:
+        h = common.fetch("/flow/net-history", end=day)
+    except ApiError:
+        h = None
+    if h:
+        text = explain.history_context(as_date(h["start"]), as_date(h["end"]), h["sessions"], h["net_sell_sessions"],
+                                       h["net_buy_sessions"], h["total_net_val"])
+        st.html(f"<div class='ffr-context'><b>Bối cảnh.</b> {html.escape(text)}</div>")
+    with st.expander("Cách đọc các con số", icon=":material/help:"):
+        st.markdown("\n".join(f"- **{term}**: {text}" for term, text in explain.READING_GUIDE))
+        if h and h["years"]:
+            st.markdown("**Khối ngoại trên rổ VN30 theo từng năm**")
+            st.dataframe(pd.DataFrame([{
+                "Năm": str(y["year"]), "Số phiên": y["sessions"],
+                "Phiên bán ròng": f"{y['net_sell_sessions']} ({round(y['net_sell_sessions'] / y['sessions'] * 100)}%)",
+                "Phiên mua ròng": f"{y['net_buy_sessions']} ({round(y['net_buy_sessions'] / y['sessions'] * 100)}%)",
+                "Tổng ròng": vnd(y["total_net_val"]),
+            } for y in h["years"]]), hide_index=True, width="stretch")
+
+
+reading_guide(day)
+
 k1, k2, k3, k4 = st.columns(4)
 net_badge = "Mua ròng" if net_tone == "buy" else "Bán ròng" if net_tone == "sell" else "Cân bằng"
-common.kpi(k1, "Khối ngoại ròng VN30", ty(s["total_net_val"]),
-           f"Thoả thuận cả rổ: {ty(s['total_deal_val'], signed=False)}", help=common.HELP["net"],
+common.kpi(k1, "Khối ngoại ròng VN30", vnd(s["total_net_val"]),
+           f"Thoả thuận cả rổ: {vnd(s['total_deal_val'], signed=False)}", help=common.HELP["net"],
            tone=net_tone, badge=net_badge)
 common.kpi(k2, "Số mã mua / bán ròng", f"{s['net_buy_count']} / {s['net_sell_count']}", f"trên {s['symbols']} mã",
            help="Số mã khối ngoại mua nhiều hơn bán / bán nhiều hơn mua trong phiên.", icon="pulse")
 buy, sell = s.get("top_buy_sector"), s.get("top_sell_sector")
 common.kpi(k3, "Ngành mua nhiều nhất", buy["sector"] if buy else "–",
-           f"Ròng {ty(buy['net_val'])}" if buy else "Không ngành nào mua ròng",
+           f"Ròng {vnd(buy['net_val'])}" if buy else "Không ngành nào mua ròng",
            help="Ngành (theo chuẩn ICB) có tổng ròng dương lớn nhất trong phiên.", text=True,
            tone="buy" if buy else "neutral", badge="Dẫn đầu mua" if buy else None, icon="layers")
 common.kpi(k4, "Ngành bán nhiều nhất", sell["sector"] if sell else "–",
-           f"Ròng {ty(sell['net_val'])}" if sell else "Không ngành nào bán ròng",
+           f"Ròng {vnd(sell['net_val'])}" if sell else "Không ngành nào bán ròng",
            help="Ngành có tổng ròng âm lớn nhất trong phiên.", text=True,
            tone="sell" if sell else "neutral", badge="Áp lực bán" if sell else None, icon="layers")
 
@@ -99,7 +126,7 @@ except ApiError as err:
 
 frame = pd.DataFrame([{
     "Mã": r["symbol"], "Chiều": "Mua ròng" if side == "buy" else "Bán ròng", "Ngành": r["sector"],
-    f"Ròng {window} phiên": ty(r["net_val"]), "Cường độ": pct(r["net_intensity"]), "Chuỗi": streak(r["streak"]),
+    f"Ròng {window} phiên": vnd(r["net_val"]), "Cường độ": pct(r["net_intensity"]), "Chuỗi": streak(r["streak"]),
     "Room đã dùng": pct(r["room_used_pct"], signed=False),
 } for side in ("buy", "sell") for r in tables.get(side, [])])
 if not frame.empty:
@@ -151,9 +178,9 @@ try:
             st.plotly_chart(charts.sector_heatmap(heat, mode), width="stretch", config={"displayModeBar": False})
             st.caption("Mỗi ô là tổng ròng của các mã VN30 trong ngành ở một phiên. Xanh = mua ròng, đỏ = bán ròng, "
                        "xám = cân bằng. Ô trống: bấm nút Ghi chú bên dưới.")
-        with st.expander("Bảng số liệu theo ngành (tỷ đồng)", icon=":material/table:"):
+        with st.expander("Bảng số liệu theo ngành (đồng)", icon=":material/table:"):
             table = pd.DataFrame(heat["values"], index=heat["sectors"], columns=[str(d)[5:] for d in heat["dates"]])
-            st.dataframe((table / 1e9).style.format(precision=1, na_rep="–"), width="stretch")
+            st.dataframe(table.style.format(lambda v: vn_number(v, 0, True), na_rep="–"), width="stretch")
         missing_note(table)
 except ApiError as err:
     common.show_error(err, "Không tải được dữ liệu ngành")

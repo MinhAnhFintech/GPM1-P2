@@ -127,6 +127,31 @@ def test_unknown_symbol_is_404():
     assert err.value.status == 404
 
 
+def test_net_history_counts_net_sell_sessions_per_year():
+    """Bối cảnh dài hạn: ròng CẢ RỔ mỗi phiên (cộng các mã VN30), đếm phiên mua / bán ròng, tổng ròng, theo năm."""
+    securities = MemorySecurityRepository([Security("FPT", "HOSE", "stock", in_vn30=True),
+                                           Security("ACB", "HOSE", "stock", in_vn30=True),
+                                           Security("GDT", "HOSE", "stock", in_vn30=False)])
+
+    def r(d, symbol, net):
+        return DailyForeign(date=d, symbol=symbol, fbuy_val=max(net, 0), fsell_val=max(-net, 0))
+
+    rows = [r(date(2025, 12, 30), "FPT", -50), r(date(2025, 12, 30), "ACB", 20),    # cả rổ −30: bán ròng
+            r(date(2025, 12, 31), "FPT", 40), r(date(2025, 12, 31), "ACB", -10),    # +30: mua ròng
+            r(date(2026, 1, 2), "FPT", -5), r(date(2026, 1, 2), "GDT", 999),        # GDT ngoài VN30: bỏ
+            r(date(2026, 1, 5), "FPT", -7), DailyForeign(date=date(2026, 1, 5), symbol="ACB"),   # ACB trống: bỏ
+            DailyForeign(date=date(2026, 1, 6), symbol="FPT"),                       # cả phiên trống: không tính
+            r(date(2026, 1, 7), "FPT", 3)]                                           # sau `end`: không tính
+    h = FlowService(MemoryDailyForeignRepository(rows), securities).net_history(date(2026, 1, 6))
+    assert (h.start, h.end, h.sessions) == (date(2025, 12, 30), date(2026, 1, 5), 4)
+    assert (h.net_sell_sessions, h.net_buy_sessions, h.total_net_val) == (3, 1, -30 + 30 - 5 - 7)
+    assert [(y.year, y.sessions, y.net_sell_sessions, y.net_buy_sessions, y.total_net_val) for y in h.years] == \
+        [(2025, 2, 1, 1, 0), (2026, 2, 2, 0, -12)]
+    with pytest.raises(AppError) as err:
+        FlowService(MemoryDailyForeignRepository([]), securities).net_history(date(2026, 1, 6))
+    assert err.value.status == 404
+
+
 def test_market_index_series():
     repo = MemoryIndexRepository([IndexDaily("VNINDEX", day(i), 1700 + i, pct=0.1) for i in range(5)])
     out = MarketService(repo).index_series("vnindex", start=day(3))
@@ -143,5 +168,7 @@ def test_flow_api_routes():
         assert c.get("/flow/ranking", params={"side": "hold"}).status_code == 422
         assert len(c.get("/flow/symbol/FPT").json()["data"]) == 25
         assert c.get("/flow/sector-heatmap").json()["sectors"][0] == "Công nghệ"
+        hist = c.get("/flow/net-history").json()
+        assert hist["sessions"] == 25 and hist["net_buy_sessions"] == 25 and hist["years"][0]["year"] == 2026
     finally:
         app.dependency_overrides.clear()

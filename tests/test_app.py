@@ -5,7 +5,7 @@ import pytest
 
 from src.app import charts, narrative
 from src.app.api_client import ApiClient, ApiError
-from src.app.formatting import date_label, date_short, pct, streak, ty, vn_number
+from src.app.formatting import date_label, date_short, pct, streak, vnd, vn_number
 
 
 def test_vietnamese_dates():
@@ -19,16 +19,16 @@ def test_session_summary_reads_like_a_sentence():
          "top_buy_sector": {"sector": "Thực phẩm & đồ uống", "net_val": 113_038_884_900},
          "top_sell_sector": {"sector": "Ngân hàng", "net_val": -177_427_547_300}}
     text = narrative.session_summary(s, high_alerts=1)
-    assert text.startswith("Phiên Thứ Sáu, 06/11/2026, nhà đầu tư nước ngoài **bán ròng 215,3 tỷ**")
+    assert text.startswith("Phiên Thứ Sáu, 06/11/2026, nhà đầu tư nước ngoài **bán ròng 215.313.193.250 đ**")
     assert "12 mã được mua ròng, 18 mã bị bán ròng" in text
-    assert "**Ngân hàng** (−177,4 tỷ)" in text and "**1 cảnh báo mức Cao**" in text
+    assert "**Ngân hàng** (−177.427.547.300 đ)" in text and "**1 cảnh báo mức Cao**" in text
     calm = narrative.session_summary(dict(s, total_net_val=0, top_buy_sector=None, top_sell_sector=None), 0)
     assert "mua và bán cân bằng" in calm and "Không có cảnh báo mức Cao" in calm
 
 
 def test_symbol_summary_mentions_streak():
     p = {"date": "2026-11-06", "net_val": -151_400_000_000, "streak": -2}
-    assert narrative.symbol_summary("FPT", p) == ("Phiên Thứ Sáu, 06/11/2026, khối ngoại **bán ròng 151,4 tỷ** cổ phiếu "
+    assert narrative.symbol_summary("FPT", p) == ("Phiên Thứ Sáu, 06/11/2026, khối ngoại **bán ròng 151.400.000.000 đ** cổ phiếu "
                                                  "FPT, là phiên bán ròng thứ **2 liên tiếp**.")
     assert "Chưa có số liệu" in narrative.symbol_summary("FPT", {"date": "2026-11-06", "net_val": None})
 
@@ -37,8 +37,9 @@ def test_vietnamese_number_format():
     assert vn_number(1234567.891, 2) == "1.234.567,89"
     assert vn_number(-0.5, 1) == "−0,5"
     assert vn_number(3, 0, signed=True) == "+3"
-    assert ty(-215_313_193_250) == "−215,3 tỷ"
-    assert ty(None) == "–"
+    assert vnd(-215_313_193_250) == "−215.313.193.250 đ"   # đủ số như SSI trả, không rút gọn sang tỷ
+    assert vnd(5e9, signed=False) == "5.000.000.000 đ" and vnd(1e9) == "+1.000.000.000 đ"
+    assert vnd(None) == "–"
     assert pct(18.14) == "+18,14%" and pct(54.6, signed=False) == "54,60%"
     assert streak(3) == "Mua 3 phiên" and streak(-2) == "Bán 2 phiên" and streak(0) == "–"
 
@@ -84,11 +85,11 @@ def test_charts_build_in_both_modes(mode):
     assert list(bars.data[0].y) == ["ACB", "FPT"]  # mã lớn nhất ở trên cùng
     assert bars.data[0].marker.color == charts.PALETTE[mode]["buy"]
     sell = charts.ranking_bars([dict(r, net_val=-r["net_val"]) for r in rows], "sell", mode)
-    assert min(sell.data[0].x) > 0 and sell.data[0].text[-1] == "−300,0 tỷ"  # vẽ độ lớn, nhãn giữ dấu
+    assert min(sell.data[0].x) > 0 and sell.data[0].text[-1] == "−300.000.000.000 đ"  # vẽ độ lớn, nhãn giữ dấu
 
     heat = charts.sector_heatmap({"sectors": ["Ngân hàng", "Công nghệ"], "dates": ["2026-11-05", "2026-11-06"],
                                   "values": [[-1e11, 2e10], [None, 5e10]]}, mode)
-    assert heat.data[0].zmid == 0 and heat.data[0].zmax == 100.0
+    assert heat.data[0].zmid == 0 and heat.data[0].zmax == 1e11
 
     panels = charts.symbol_panels(_points(), "FPT", mode)
     assert len(panels.data) == 4
@@ -100,7 +101,7 @@ def test_charts_build_in_both_modes(mode):
 
     live = [{"symbol": "FPT", "net_val": 5e9}, {"symbol": "ACB", "net_val": -2e9}, {"symbol": "VCB", "net_val": None}]
     bars = charts.intraday_bars(live, mode)
-    assert list(bars.data[0].y) == ["VCB", "ACB", "FPT"] and bars.data[0].x[1] == -2.0
+    assert list(bars.data[0].y) == ["VCB", "ACB", "FPT"] and bars.data[0].x[1] == -2e9
     line = charts.intraday_line([{"ts": "2026-11-09T09:15:00+07:00", "net_val": 1e9}], mode)
     assert line.data[0].line.shape == "hv"
 
@@ -164,7 +165,7 @@ def test_live_page_without_data_explains_and_jumps_to_recorded_day(monkeypatch):
     assert ("/flow/intraday", {"date": "2026-11-13"}) in fake.calls
     assert not at.info                                 # bộ ghi SSI của hệ thống → không ghi chú nguồn
     shown = " ".join(m.value for m in at.markdown)
-    assert "**FPT** bán ròng 450,0 tỷ" in shown and "gấp **4,1 lần**" in shown and "từ 10:12" in shown
+    assert "**FPT** bán ròng 450.000.000.000 đ" in shown and "gấp **4,1 lần**" in shown and "từ 10:12" in shown
 
 
 def test_live_page_marks_imported_day(monkeypatch):
@@ -217,6 +218,48 @@ def test_sidebar_hides_session_without_foreign_flow_yet(monkeypatch):
     assert not at.exception
     picker = at.sidebar.date_input(key="day_picker")
     assert picker.value == date(2026, 11, 16)
-    assert picker.min_value == date(2026, 11, 13) and picker.max_value == date(2026, 11, 16)
+    assert picker.min == date(2026, 11, 13) and picker.max == date(2026, 11, 16)  # AppTest: .min/.max (không có min_value)
     assert at.session_state["day"] == "2026-11-16"
     assert any("SSI chưa công bố số khối ngoại" in c.value and "17/11/2026" in c.value for c in at.sidebar.caption)
+
+def test_overview_explains_numbers_with_long_run_context(monkeypatch):
+    """Tổng quan: dòng "Bối cảnh" (vì sao số âm nhiều) + mục "Cách đọc các con số" kèm bảng theo năm."""
+    from pathlib import Path
+
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+
+    from src.app import common
+
+    class Api:
+        def get(self, path, **params):
+            if path == "/market/index":
+                return {"data": [{"date": "2026-11-18"}]}
+            if path == "/health":
+                return {"status": "ok", "db_ok": True, "ws_connected": False, "room_stale": False,
+                        "last_daily_date": "2026-11-18", "daily_stale": False}
+            if path == "/flow/summary":
+                return {"date": "2026-11-18", "as_of": "2026-11-18", "total_net_val": -990_170_838_450,
+                        "net_buy_count": 4, "net_sell_count": 26, "symbols": 30, "top_buy_sector": None,
+                        "top_sell_sector": {"sector": "Ngân hàng", "net_val": -418_911_985_750},
+                        "total_deal_val": 3_553_369_847_600}
+            if path == "/alerts":
+                return {"as_of": "2026-11-18", "data": []}
+            if path == "/flow/net-history":
+                return {"as_of": "2026-11-18", "start": "2024-01-02", "end": "2026-11-18", "sessions": 716,
+                        "net_sell_sessions": 506, "net_buy_sessions": 210, "total_net_val": -265_435_000_000_000,
+                        "years": [{"year": 2026, "sessions": 217, "net_sell_sessions": 163, "net_buy_sessions": 54,
+                                   "total_net_val": -96_911_000_000_000}]}
+            if path == "/flow/ranking":
+                return {"as_of": "2026-11-18", "data": []}
+            raise ApiError("Không có dữ liệu", 404, "no_data")
+
+    monkeypatch.setattr(common, "api", lambda: Api())
+    st.cache_data.clear()   # cả cache health() (30 giây) của test khác, không chỉ common.fetch
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "src/app/streamlit_app.py"), default_timeout=30)
+    at.run()
+    assert not at.exception
+    page =" ".join(str(getattr(e, "value", "")) for e in at.get("html")) + " ".join(m.value for m in at.markdown)
+    assert "khối ngoại bán ròng 506/716 phiên (71%)" in page and "không phải lỗi dữ liệu" in page
+    assert any(e.label == "Cách đọc các con số" for e in at.expander)
+    assert "âm (−, màu đỏ) là bán ròng" in page

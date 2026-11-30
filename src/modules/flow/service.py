@@ -10,13 +10,14 @@ from src.domain.models import IntradayRoom
 from src.modules.flow import indicators, intraday_alerts
 from src.modules.flow.indicators import FlowPoint
 from src.modules.flow.schemas import (FlowPointOut, FlowSummaryOut, HeatmapOut, IntradayAlertOut, IntradayPointOut,
-                                      RankingRow, SectorNet)
+                                      NetHistoryOut, RankingRow, SectorNet, YearNet)
 from src.repositories.base import DailyForeignRepository, IntradayRoomRepository, SecurityRepository
 
 LOOKBACK_DAYS = 45          # ngày lịch lấy thêm trước `start` để đủ 20 phiên cho luỹ kế/chuỗi
 DEFAULT_RANGE_DAYS = 90
 WINDOWS = (1, 5, 20)
 UNCLASSIFIED = "Chưa phân ngành"
+HISTORY_FROM = date(2000, 1, 1)   # net_history: lấy từ đầu dữ liệu đang có
 
 
 class FlowService:
@@ -155,6 +156,29 @@ class FlowService:
         ordered = sorted(dates)
         return HeatmapOut(as_of=self._latest(), sectors=names, dates=ordered,
                           values=[[cells.get((s, d)) for d in ordered] for s in names])
+
+    def net_history(self, end: date | None = None) -> NetHistoryOut:
+        """Ròng cả rổ VN30 từng phiên từ đầu dữ liệu tới `end`: bao nhiêu phiên mua / bán ròng, tổng ròng, theo năm.
+        Cho người xem bối cảnh: khối ngoại bán ròng kéo dài thì số âm chiếm đa số là bình thường, không phải lỗi."""
+        end = self._resolve_day(end)
+        by_day: dict[date, int] = defaultdict(int)
+        for row in self._daily.get_range(list(self._sector_map()), HISTORY_FROM, end):
+            if row.net_val is not None:
+                by_day[row.date] += row.net_val
+        if not by_day:
+            raise AppError("no_data", f"Không có dữ liệu khối ngoại tới phiên {date_short(end)}", 404)
+        per_year: dict[int, list[int]] = defaultdict(list)
+        for d, net in by_day.items():
+            per_year[d.year].append(net)
+        nets = list(by_day.values())
+        return NetHistoryOut(
+            as_of=self._latest(), start=min(by_day), end=max(by_day), sessions=len(nets),
+            net_sell_sessions=sum(v < 0 for v in nets), net_buy_sessions=sum(v > 0 for v in nets),
+            total_net_val=sum(nets),
+            years=[YearNet(year=y, sessions=len(v), net_sell_sessions=sum(x < 0 for x in v),
+                           net_buy_sessions=sum(x > 0 for x in v), total_net_val=sum(v))
+                   for y, v in sorted(per_year.items())],
+        )
 
     # ------------------------------------------------------------------ nội bộ
     def _sector_map(self) -> dict[str, str | None]:

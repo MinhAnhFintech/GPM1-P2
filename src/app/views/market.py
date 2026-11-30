@@ -6,7 +6,7 @@ import streamlit as st
 
 from src.app import charts, common
 from src.app.api_client import ApiError
-from src.app.formatting import as_date, date_short, pct, ty, vn_number
+from src.app.formatting import as_date, date_short, pct, vnd, vn_number
 
 day = common.selected_day()
 mode = common.theme_mode()
@@ -39,8 +39,8 @@ last = rows[-1]
 m1, m2, m3 = st.columns(3)
 common.kpi(m1, f"{index} · {date_short(last['date'])}", vn_number(last["close"], 2),
            f"{pct(last['pct'])} so với phiên trước")
-common.kpi(m2, "Khối ngoại ròng toàn sàn", ty(last["foreign_net_val"]),
-           f"Tự doanh công ty chứng khoán ròng: {ty(last['prop_net_val'])}",
+common.kpi(m2, "Khối ngoại ròng toàn sàn", vnd(last["foreign_net_val"]),
+           f"Tự doanh công vnd chứng khoán ròng: {vnd(last['prop_net_val'])}",
            help="Toàn bộ cổ phiếu trên sàn, không chỉ VN30.",
            tone=common.flow_tone(last["foreign_net_val"]))
 common.kpi(m3, "Số mã tăng / giảm / đứng giá",
@@ -60,5 +60,5 @@ with st.expander("Bảng số liệu", icon=":material/table:"):
     st.dataframe(pd.DataFrame([{
         "Phiên": date_short(r["date"]), "Điểm": vn_number(r["close"], 2), "%": pct(r["pct"]),
         "Tăng": r["advances"], "Giảm": r["declines"], "Đứng": r["unchanged"],
-        "Khối ngoại ròng": ty(r["foreign_net_val"]), "Tự doanh ròng": ty(r["prop_net_val"]),
+        "Khối ngoại ròng": vnd(r["foreign_net_val"]), "Tự doanh ròng": vnd(r["prop_net_val"]),
     } for r in reversed(rows)]), hide_index=True, width="stretch")
