@@ -1,8 +1,12 @@
-"""Trang Trong phiên: luỹ kế khối ngoại từ đầu phiên, tự cập nhật mỗi 30 giây. Xem lại ngày cũ: /trong-phien?ngay=…
+"""Trang Trong phiên: luỹ kế khối ngoại từ đầu phiên. Xem lại ngày cũ: /trong-phien?ngay=…
+
+Trong giờ giao dịch: thanh trạng thái + luồng bản tin WebSocket làm mới mỗi 3 giây (đọc thẳng file thô của bộ ghi qua
+GET /health/stream), số liệu và biểu đồ mỗi 10 giây (bộ xử lý đưa bản tin vào DB mỗi 5 giây).
 
 Dữ liệu trong phiên là TUỲ CHỌN: chỉ có ở những ngày máy bật trong giờ giao dịch (SSI không cho tải lại). Các trang
 khác dùng số cuối ngày, không phụ thuộc trang này.
 """
+import html
 from datetime import date, datetime, time
 
 import pandas as pd
@@ -16,9 +20,10 @@ mode = common.theme_mode()
 common.hero_banner(
     "RA-ĐA TRONG PHIÊN · WEBSOCKET",
     "Diễn biến khối ngoại trong phiên",
-    "Cập nhật từng phút cho những ngày máy bật trong giờ giao dịch (tuỳ chọn). Các trang khác dùng số cuối ngày, luôn đầy đủ.",
+    "Bản tin khối ngoại SSI đẩy qua WebSocket, hiển thị trực tiếp trong giờ giao dịch. Các trang khác dùng số cuối "
+    "ngày, luôn đầy đủ.",
     dot_color="#059669",
-    chips=["Realtime 30s", "room.VN30@*"],
+    chips=["Luồng bản tin 3 giây", "room.VN30@*"],
     variant="live",
 )
 
@@ -56,7 +61,7 @@ market_open = is_today and now.weekday() < 5 and time(9, 0) <= now.time() <= tim
 with c3:
     st.write("")
     if market_open:
-        st.badge("Đang trong giờ giao dịch · tự cập nhật 30 giây", icon=":material/sensors:", color="green")
+        st.badge("Đang trong giờ giao dịch · tự cập nhật", icon=":material/sensors:", color="green")
     elif is_today:
         st.badge("Ngoài giờ giao dịch (9:00–15:00)", icon=":material/schedule:", color="gray")
     else:
@@ -65,6 +70,70 @@ with c3:
 if recorded:
     st.pills("Ngày đã ghi được", recorded[:10], format_func=date_short, key="lv_pick", on_change=_jump,
              help="Những ngày bộ ghi có chạy trong giờ giao dịch (10 ngày gần nhất). Bấm để xem.")
+
+
+STREAM_EVERY, PANEL_EVERY = "3s", "10s"
+STREAM_FLOWING_SECONDS = 120   # trong giờ khớp lệnh SSI gửi room mỗi phút/mã: quá 2 phút im lặng là dữ liệu không chảy
+
+
+def _ago(seconds: float | None) -> str:
+    if seconds is None:
+        return "–"
+    if seconds < 60:
+        return f"{max(0, int(seconds))} giây trước"
+    if seconds < 3600:
+        return f"{int(seconds // 60)} phút trước"
+    return f"{int(seconds // 3600)} giờ trước"
+
+
+@st.fragment(run_every=STREAM_EVERY if market_open else None)
+def stream_panel() -> None:
+    """Thanh trạng thái WebSocket + các bản tin room vừa nhận (mới nhất trên cùng, bản tin mới chớp sáng)."""
+    try:
+        s = common.fetch_live("/health/stream", limit=10)
+    except ApiError:
+        return
+    age = s.get("seconds_since_last")
+    if s["connected"] and s["session_open"] and age is not None and age <= STREAM_FLOWING_SECONDS:
+        state, label = "live", "ĐANG NHẬN TRỰC TIẾP TỪ SSI QUA WEBSOCKET"
+    elif s["connected"] and not s["session_open"]:
+        state, label = "idle", "WebSocket đang mở · ngoài giờ khớp lệnh SSI không gửi bản tin"
+    elif s["connected"]:
+        state, label = "wait", "WebSocket đang mở · hơn 2 phút chưa có bản tin mới"
+    else:
+        state, label = "off", "Bộ ghi WebSocket không kết nối"
+    last = s.get("last_message_at")
+    if not last:
+        last_txt = "Chưa có bản tin nào"
+    elif str(last)[:10] == common.today_vn().isoformat():
+        last_txt = f"Bản tin cuối: {_ago(age)} ({str(last)[11:19]})"
+    else:   # bản tin từ ngày khác: ghi rõ ngày giờ thay vì "289 giờ trước"
+        last_txt = f"Bản tin cuối: {date_short(last)} lúc {str(last)[11:19]}"
+    parts = [f"<span class='ffr-live-dot'></span><b>{html.escape(label)}</b>", f"<span>{last_txt}</span>",
+             f"<span>Đã nhận hôm nay: {vn_number(s['messages_today'], 0)} bản tin</span>"]
+    if market_open:
+        parts.append(f"<span>Tự làm mới mỗi {STREAM_EVERY[:-1]} giây</span>")
+    seen = st.session_state.get("lv_seen") or set()
+    keys, rows_html = set(), []
+    for m in s["recent"]:
+        key = f"{m['recv_ts']}|{m['symbol']}"
+        keys.add(key)
+        new = bool(seen) and key not in seen          # lần đầu mở trang không chớp cả bảng
+        net = m["net_val"]
+        color = "#1D4ED8" if (net or 0) > 0 else "#DC2626" if (net or 0) < 0 else "#334155"
+        tag = "<span class='ffr-new-tag'>MỚI</span>" if new else ""
+        rows_html.append(
+            f"<tr class='{'is-new' if new else ''}'><td>{str(m['recv_ts'])[11:19]}</td>"
+            f"<td><b>{html.escape(m['symbol'])}</b>{tag}</td>"
+            f"<td class='num'>{vnd(m['fbuy_val'], signed=False)}</td><td class='num'>{vnd(m['fsell_val'], signed=False)}</td>"
+            f"<td class='num' style='color:{color}'>{vnd(net)}</td></tr>")
+    st.session_state["lv_seen"] = keys
+    feed = ("<div class='ffr-feed'><div class='ffr-feed-head'>Luồng bản tin WebSocket room.VN30 "
+            "<span>mới nhất trên cùng · mua/bán/ròng là luỹ kế từ đầu phiên của mã</span></div>"
+            "<div class='ffr-feed-wrap'><table><thead><tr><th>Giờ nhận</th><th>Mã</th><th class='num'>Mua</th>"
+            "<th class='num'>Bán</th><th class='num'>Ròng</th></tr></thead><tbody>"
+            f"{''.join(rows_html)}</tbody></table></div></div>") if rows_html else ""
+    st.html(f"<div class='ffr-live-bar state-{state}'>{''.join(parts)}</div>{feed}")
 
 
 ALERT_HELP = ("Ròng khối ngoại từ đầu phiên của mỗi mã, so với trung bình |ròng| MỘT NGÀY của 20 phiên trước (số cuối "
@@ -96,7 +165,7 @@ def alerts_panel(day: str) -> None:
                         f"lần** mức một ngày thường ({vnd(a['baseline_abs_net'], signed=False)}){since}{record}")
 
 
-@st.fragment(run_every="30s" if market_open else None)
+@st.fragment(run_every=PANEL_EVERY if market_open else None)
 def live_panel(day: str, symbol: str) -> None:
     try:
         snap = common.fetch_live("/flow/intraday", date=day)
@@ -124,8 +193,16 @@ def live_panel(day: str, symbol: str) -> None:
     buy_cnt = sum((r["net_val"] or 0) > 0 for r in rows)
     sell_cnt = sum((r["net_val"] or 0) < 0 for r in rows)
     live_tone = common.flow_tone(total)
+    prev_key = f"lv_prev_total_{day}"
+    prev = st.session_state.get(prev_key)
+    st.session_state[prev_key] = total
+    change = None
+    if prev is not None and market_open:   # cho thấy số đang nhảy giữa hai lần làm mới
+        diff = total - prev
+        change = (f"{'▲' if diff > 0 else '▼'} {vnd(diff)} so với {PANEL_EVERY[:-1]} giây trước" if diff
+                  else f"Chưa đổi so với {PANEL_EVERY[:-1]} giây trước")
     k1, k2, k3, k4 = st.columns(4)
-    common.kpi(k1, "Khối ngoại ròng từ đầu phiên", vnd(total), help=common.HELP["net"],
+    common.kpi(k1, "Khối ngoại ròng từ đầu phiên", vnd(total), change, help=common.HELP["net"],
                tone=live_tone, badge="Mua ròng" if live_tone == "buy" else "Bán ròng" if live_tone == "sell" else "Cân bằng")
     common.kpi(k2, "Số mã mua / bán ròng", f"{buy_cnt} / {sell_cnt}", f"{len(rows)} mã có dữ liệu")
     try:
@@ -174,4 +251,6 @@ def live_panel(day: str, symbol: str) -> None:
             st.dataframe(pd.DataFrame(q["end_of_day"]), hide_index=True, width="stretch")
 
 
+if is_today:
+    stream_panel()
 live_panel(str(live_day), live_symbol)

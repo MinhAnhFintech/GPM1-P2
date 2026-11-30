@@ -79,3 +79,23 @@ def test_read_status_missing_or_broken(tmp_path):
     assert read_status(tmp_path) is None
     (tmp_path / "_status.json").write_text("{hỏng", encoding="utf-8")
     assert read_status(tmp_path) is None
+
+
+def test_tail_records_newest_first_and_skips_cut_or_partial_lines(tmp_path, monkeypatch):
+    """Luồng bản tin cho dashboard: chỉ đọc đuôi file thô, mới nhất trước; dòng đang ghi dở / bị cắt thì bỏ."""
+    from datetime import date
+
+    from src.modules.recorder import raw
+
+    rec = RawRecorder(tmp_path, clock=Clock(MON_0915))
+    for i in range(30):
+        rec.write({"topic": "room.FPT", "data": {"s": "FPT", "bv": str(i)}})
+    rec.close()
+    with open(tmp_path / "2026-11-09" / "room.jsonl", "a", encoding="utf-8") as f:
+        f.write('{"recv_ts": "đang ghi dở')                       # bộ ghi đang ghi dòng cuối
+    got = raw.tail_records(tmp_path, date(2026, 11, 9), "room", 5)
+    assert [r["msg"]["data"]["bv"] for r in got] == ["29", "28", "27", "26", "25"]
+    monkeypatch.setattr(raw, "TAIL_BYTES", 400)                    # chỉ đọc 400 byte cuối: dòng đầu bị cắt, bỏ
+    tail = raw.tail_records(tmp_path, date(2026, 11, 9), "room", 50)
+    assert 0 < len(tail) < 30 and tail[0]["msg"]["data"]["bv"] == "29"
+    assert raw.tail_records(tmp_path, date(2026, 11, 10)) == []    # ngày chưa có file

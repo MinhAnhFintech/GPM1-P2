@@ -50,10 +50,11 @@ services:
     volumes:
       - ./data:/app/data
 
-  # Bộ xử lý (GD 5): mỗi 30 giây đưa phần mới của file thô vào intraday_room / index_intraday.
+  # Bộ xử lý (GD 5): mỗi 5 giây đưa phần mới của file thô vào intraday_room / index_intraday
+  # (chỉ đọc phần mới nên nhẹ; 5 giây để trang Trong phiên thấy số nhảy gần như ngay khi SSI gửi).
   processor:
     <<: *app
-    command: ["python", "-m", "scripts.process_raw", "--watch", "30"]
+    command: ["python", "-m", "scripts.process_raw", "--watch", "5"]
     environment:
       <<: *app-env
     volumes:

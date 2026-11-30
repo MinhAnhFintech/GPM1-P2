@@ -759,6 +759,49 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   outline-offset: 2px !important;
 }
 
+/* ---- Trang Trong phiên: luồng WebSocket trực tiếp ---- */
+.ffr-live-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem;
+  font-family: var(--ffr-font); font-size: 0.86rem; color: #334155;
+  background: #F8FAFC; border: 1px solid #CBD5E1; border-left: 4px solid #94A3B8; border-radius: 10px;
+  padding: 0.55rem 0.85rem;
+}
+.ffr-live-bar b { color: #0F172A; letter-spacing: 0.02em; }
+.ffr-live-bar.state-live { background: #ECFDF5; border-color: #6EE7B7; border-left-color: #059669; }
+.ffr-live-bar.state-wait { background: #FFFBEB; border-color: #FCD34D; border-left-color: #D97706; }
+.ffr-live-bar.state-off { background: #FEF2F2; border-color: #FCA5A5; border-left-color: #DC2626; }
+.ffr-live-dot { width: 10px; height: 10px; border-radius: 50%; background: #94A3B8; flex: none; }
+.state-live .ffr-live-dot { background: #059669; animation: ffr-live-pulse 1.4s ease-out infinite; }
+.state-wait .ffr-live-dot { background: #D97706; }
+.state-off .ffr-live-dot { background: #DC2626; }
+@keyframes ffr-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55); }
+  100% { box-shadow: 0 0 0 10px rgba(5, 150, 105, 0); }
+}
+.ffr-feed { margin-top: 0.5rem; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background: #FFFFFF; }
+.ffr-feed-head {
+  display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
+  font-family: var(--ffr-font); font-size: 0.8rem; font-weight: 700; color: #334155;
+  background: #F1F5F9; padding: 0.45rem 0.8rem; border-bottom: 1px solid #E2E8F0;
+}
+.ffr-feed-head span { font-weight: 500; color: #64748B; }
+.ffr-feed-wrap { overflow-x: auto; }
+.ffr-feed table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.ffr-feed th { text-align: left; font-weight: 600; color: #64748B; padding: 0.35rem 0.8rem; border-bottom: 1px solid #E2E8F0; }
+.ffr-feed td { padding: 0.32rem 0.8rem; border-bottom: 1px solid #F1F5F9; white-space: nowrap; }
+.ffr-feed td.num { font-family: var(--ffr-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.ffr-feed th.num { text-align: right; }
+.ffr-feed tr.is-new td { animation: ffr-row-flash 2.4s ease-out; }
+.ffr-feed .is-new .ffr-new-tag {
+  display: inline-block; margin-left: 0.35rem; font-size: 0.66rem; font-weight: 800; color: #047857;
+  background: #D1FAE5; border-radius: 999px; padding: 0 0.4rem;
+}
+@keyframes ffr-row-flash { 0% { background: #A7F3D0; } 100% { background: transparent; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ffr-live-dot, .ffr-feed tr.is-new td { animation: none !important; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ffr-hero, .ffr-summary, .ffr-kpi, .ffr-hero-dot, .ffr-balance, .ffr-alert-chip,
   .ffr-stat-tile, .ffr-alert-card, .ffr-glossary, .ffr-brand-logo, .ffr-hero-wm,

@@ -13,7 +13,7 @@ import json
 import logging
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, TextIO
 
@@ -117,6 +117,37 @@ def topic_kind(topic) -> str:
     """'room.VN30@*' → 'room'. Chỉ giữ ký tự an toàn cho tên file."""
     head = str(topic or "").split(".", 1)[0]
     return re.sub(r"[^A-Za-z0-9_-]", "", head) or "unknown"
+
+
+TAIL_BYTES = 256 * 1024   # đủ cho vài trăm bản tin room; không đọc cả file (cả ngày ~4 MB)
+
+
+def tail_records(raw_dir: Path, day: date, kind: str = "room", limit: int = 12) -> list[dict]:
+    """`limit` dòng cuối của data/raw/<day>/<kind>.jsonl, MỚI NHẤT TRƯỚC. Chỉ đọc phần đuôi file.
+
+    Dòng đầu của phần đuôi có thể bị cắt giữa chừng, dòng cuối có thể đang ghi dở: cả hai bỏ qua."""
+    path = Path(raw_dir) / day.isoformat() / f"{kind}.jsonl"
+    try:
+        with open(path, "rb") as f:
+            size = f.seek(0, os.SEEK_END)
+            f.seek(max(0, size - TAIL_BYTES))
+            chunk = f.read()
+    except OSError:
+        return []
+    lines = chunk.split(b"\n")
+    if size > TAIL_BYTES:
+        lines = lines[1:]
+    out: list[dict] = []
+    for line in reversed(lines):
+        if len(out) >= limit:
+            break
+        if not line.strip():
+            continue
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
 
 
 def read_status(raw_dir: Path) -> dict | None:

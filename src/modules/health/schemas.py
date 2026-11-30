@@ -32,6 +32,27 @@ class DataQualityOut(BaseModel):
     end_of_day: list[EndOfDayOut]
 
 
+class StreamMessageOut(BaseModel):
+    """Một bản tin room vừa nhận qua WebSocket (số mua/bán là LUỸ KẾ từ đầu phiên của mã)."""
+    recv_ts: datetime                # lúc bộ ghi nhận bản tin
+    symbol: str
+    ts: datetime                     # thời gian sàn ghi trong bản tin
+    fbuy_val: int | None
+    fsell_val: int | None
+    net_val: int | None
+
+
+class StreamOut(BaseModel):
+    """Luồng WebSocket đang chạy thế nào: cho dashboard thấy dữ liệu đang chảy về theo thời gian thực."""
+    as_of: datetime
+    connected: bool                  # kết nối WebSocket tới SSI đang mở
+    session_open: bool               # đang trong giờ SSI gửi bản tin room (thứ 2–6, giờ khớp lệnh)
+    last_message_at: datetime | None
+    seconds_since_last: float | None
+    messages_today: int              # bản tin room đã nhận hôm nay (tính từ lần khởi động gần nhất của bộ ghi)
+    recent: list[StreamMessageOut]   # mới nhất trước
+
+
 class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     db_ok: bool

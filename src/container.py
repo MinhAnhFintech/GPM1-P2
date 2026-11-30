@@ -18,7 +18,7 @@ from src.modules.ingest.service import IngestService
 from src.modules.market.service import MarketService
 from src.modules.recorder.process import RawProcessor
 from src.modules.recorder.quality import check_day
-from src.modules.recorder.raw import read_status
+from src.modules.recorder.raw import read_status, tail_records
 from src.modules.report.service import ReportService
 from src.modules.securities.service import SecuritiesService
 from src.repositories.sql.alerts import SqlAlertRepository
@@ -68,6 +68,7 @@ def health_service() -> HealthService:
         recorder_status=lambda: read_status(settings.raw_dir),
         daily_repo=daily,
         quality=_quality_check(daily, securities),
+        recent_room=lambda day, limit: tail_records(settings.raw_dir, day, "room", limit),
     )
 
 

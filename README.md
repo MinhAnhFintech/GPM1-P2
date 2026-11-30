@@ -21,7 +21,7 @@ Mọi dịch vụ chạy trong Docker (`docker compose up -d --build`), dùng ch
 |---|---|
 | `db` | Postgres 16, cổng 5434 |
 | `recorder` | **Tuỳ chọn.** Ghi **nguyên văn** bản tin `room.VN30@*`, `indexsummary.VNINDEX`, `market.flag` ra `data/raw/<ngày>/` (không cần DB), chỉ ghi được khi máy bật trong giờ giao dịch |
-| `processor` | Mỗi 30 giây đưa phần mới của file thô vào `intraday_room`, `index_intraday` |
+| `processor` | Mỗi 5 giây đưa phần mới của file thô vào `intraday_room`, `index_intraday` |
 | `daily` | 15:45 thứ 2–6: cập nhật 10 ngày gần nhất, cảnh báo, cờ học máy, báo cáo chất lượng bản tin (`data/raw/<ngày>/_quality.json`). Khởi động mà thiếu số cuối ngày → **chạy bù ngay**; SSI chưa công bố → thử lại mỗi giờ tới 23:00 |
 | `api` | FastAPI, http://localhost:8001/docs |
 | `dashboard` | Streamlit, http://localhost:8502 |

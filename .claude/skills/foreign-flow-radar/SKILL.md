@@ -18,7 +18,7 @@ SSI WebSocket ──► recorder ──► data/raw/*.jsonl ──► processor 
 |---|---|---|
 | `db` | Postgres 16 | host `5434` |
 | `recorder` | `scripts.run_recorder` — ghi nguyên văn bản tin WS, **không cần DB** | `data/raw/<ngày>/` |
-| `processor` | `scripts.process_raw --watch 30` | raw → `intraday_room`, `index_intraday` |
+| `processor` | `scripts.process_raw --watch 5` | raw → `intraday_room`, `index_intraday` |
 | `daily` | `scripts.daily_job` — 15:45 thứ 2–6 | backfill 10 ngày + cảnh báo + IF + `_quality.json` |
 | `api` | uvicorn `src.api.main:app` | http://localhost:8001/docs |
 | `dashboard` | Streamlit `src/app/streamlit_app.py` | http://localhost:8502 |

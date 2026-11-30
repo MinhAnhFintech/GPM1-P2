@@ -263,3 +263,46 @@ def test_overview_explains_numbers_with_long_run_context(monkeypatch):
     assert "khối ngoại bán ròng 506/716 phiên (71%)" in page and "không phải lỗi dữ liệu" in page
     assert any(e.label == "Cách đọc các con số" for e in at.expander)
     assert "âm (−, màu đỏ) là bán ròng" in page
+
+
+def test_live_page_today_shows_websocket_stream_and_flags_new_messages(monkeypatch):
+    """Hôm nay: thanh trạng thái WebSocket + luồng bản tin; lần làm mới sau, bản tin mới có nhãn MỚI."""
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    from src.app import common
+
+    today = common.today_vn().isoformat()
+
+    def msg(sec, symbol, buy, sell):
+        return {"recv_ts": f"{today}T10:00:{sec:02d}+07:00", "symbol": symbol, "ts": f"{today}T10:00:00+07:00",
+                "fbuy_val": buy, "fsell_val": sell, "net_val": buy - sell}
+
+    class Fake(LiveFakeApi):
+        def __init__(self):
+            super().__init__()
+            self.recent = [msg(5, "FPT", 5_000_000_000, 7_000_000_000)]
+
+        def get(self, path, **params):
+            if path == "/health/stream":
+                self.calls.append((path, params))
+                return {"as_of": f"{today}T10:00:08+07:00", "connected": True, "session_open": True,
+                        "last_message_at": self.recent[0]["recv_ts"], "seconds_since_last": 3.0,
+                        "messages_today": 6487, "recent": list(self.recent)}
+            return super().get(path, **params)
+
+    fake = Fake()
+    monkeypatch.setattr(common, "api", lambda: fake)
+    common.fetch.clear()
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "src/app/views/live.py"), default_timeout=30)
+    at.query_params["ngay"] = today
+    at.run()
+    assert not at.exception
+    page = " ".join(str(getattr(e, "value", "")) for e in at.get("html"))
+    assert "ĐANG NHẬN TRỰC TIẾP TỪ SSI QUA WEBSOCKET" in page and "6.487 bản tin" in page
+    assert "Luồng bản tin WebSocket" in page and "−2.000.000.000 đ" in page and "MỚI" not in page
+    fake.recent.insert(0, msg(9, "ACB", 3_000_000_000, 1_000_000_000))   # bản tin mới tới
+    at.run()
+    page = " ".join(str(getattr(e, "value", "")) for e in at.get("html"))
+    assert "MỚI" in page and "+2.000.000.000 đ" in page

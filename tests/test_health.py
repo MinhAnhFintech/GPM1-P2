@@ -123,3 +123,39 @@ def test_unknown_route_uses_error_format():
     response = TestClient(app).get("/khong-co")
     assert response.status_code == 404
     assert response.json() == {"error": {"code": "not_found", "message": "Not Found"}}
+
+
+def _room(seconds_ago, symbol, buy, sell):
+    return {"recv_ts": (NOW - timedelta(seconds=seconds_ago)).isoformat(),
+            "msg": {"topic": f"room.{symbol}", "data": {"s": symbol, "t": "09:59:00", "bv": str(buy), "sv": str(sell)}}}
+
+
+def test_stream_shows_feed_is_flowing_with_recent_messages():
+    calls = []
+
+    def recent(day, limit):
+        calls.append((day, limit))
+        return [_room(10, "FPT", 500, 800), _room(20, "ACB", 300, 100), {"recv_ts": NOW.isoformat(), "msg": {}}]
+
+    service = HealthService(db_ping=lambda: True, ssi_token_ok=lambda: True,
+                            recorder_status=lambda: dict(recorder_status(), day="2026-11-09"),
+                            daily_repo=MemoryDailyForeignRepository([]), clock=lambda: NOW, recent_room=recent)
+    s = service.stream(5)
+    assert calls == [(date(2026, 11, 9), 5)]
+    assert s.connected and s.session_open and s.seconds_since_last == 10.0 and s.messages_today == 42
+    assert [(m.symbol, m.net_val) for m in s.recent] == [("FPT", -300), ("ACB", 200)]   # bản tin hỏng bị bỏ
+    app.dependency_overrides[container.health_service] = lambda: service
+    try:
+        client = TestClient(app)
+        body = client.get("/health/stream", params={"limit": 5}).json()
+        assert body["connected"] is True and body["recent"][0]["symbol"] == "FPT"
+        assert client.get("/health/stream", params={"limit": 99}).status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_stream_without_recorder_or_from_another_day():
+    s = make_service(status=None).stream()
+    assert (s.connected, s.messages_today, s.recent, s.last_message_at) == (False, 0, [], None)
+    old = make_service(status=dict(recorder_status(), day="2026-11-06")).stream()
+    assert old.messages_today == 0          # số đếm của ngày khác không tính là "hôm nay"
