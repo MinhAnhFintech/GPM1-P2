@@ -6,8 +6,9 @@ GET /health/stream), số liệu và biểu đồ mỗi 10 giây (bộ xử lý 
 Dữ liệu trong phiên là TUỲ CHỌN: chỉ có ở những ngày máy bật trong giờ giao dịch (SSI không cho tải lại). Các trang
 khác dùng số cuối ngày, không phụ thuộc trang này.
 """
+import calendar
 import html
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 import pandas as pd
 import streamlit as st
@@ -28,17 +29,42 @@ common.hero_banner(
 )
 
 try:
-    recorded = common.fetch("/flow/intraday-days")["data"]
+    # 1 năm gần nhất (API mặc định 90 ngày): lịch cho chọn cả những tháng cũ hơn
+    recorded = common.fetch("/flow/intraday-days", start=str(common.today_vn() - timedelta(days=366)))["data"]
 except ApiError:
     recorded = []
 
 
-def _jump() -> None:
-    """Bấm một ngày đã ghi → đổi ô Ngày (callback chạy trước khi trang chạy lại nên được phép đổi state widget)."""
-    picked = st.session_state.get("lv_pick")
-    if picked:
-        st.session_state["lv_day"] = date.fromisoformat(picked)
-        st.query_params["ngay"] = picked
+WEEKDAYS_SHORT = ("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+
+
+def _go_to(day_iso: str) -> None:
+    """Bấm một ngày trên lịch → đổi ô Ngày (callback chạy trước khi trang chạy lại nên được phép đổi state widget)."""
+    st.session_state["lv_day"] = date.fromisoformat(day_iso)
+    st.query_params["ngay"] = day_iso
+
+
+def recorded_calendar(recorded: list[str], current: date) -> None:
+    """Lịch tháng gọn trong một nút bấm: ngày có dữ liệu trong phiên bấm được, ngày khác mờ (bộ ghi không chạy,
+    cuối tuần, ngày nghỉ). Thay cho hàng nút ngày dài, không bị tràn khi số ngày đã ghi tăng dần."""
+    days = {date.fromisoformat(d) for d in recorded}
+    months = sorted({(d.year, d.month) for d in days}, reverse=True)
+    default = (current.year, current.month) if (current.year, current.month) in months else months[0]
+    with st.popover(f"Lịch ngày đã ghi được · {len(days)} ngày", icon=":material/calendar_month:",
+                    help="Những ngày bộ ghi có chạy trong giờ giao dịch. Bấm để mở lịch và chọn ngày."):
+        month = st.selectbox("Tháng", months, index=months.index(default), key="lv_cal_month",
+                             format_func=lambda m: f"Tháng {m[1]:02d}/{m[0]}", label_visibility="collapsed")
+        for col, name in zip(st.columns(7, gap="small"), WEEKDAYS_SHORT):
+            col.caption(name)
+        for week in calendar.Calendar(firstweekday=0).monthdatescalendar(*month):
+            for col, d in zip(st.columns(7, gap="small"), week):
+                if d.month != month[1]:
+                    continue
+                col.button(str(d.day), key=f"lv_calday_{d.isoformat()}", disabled=d not in days,
+                           type="primary" if d == current else "secondary", width="stretch",
+                           on_click=_go_to, args=(d.isoformat(),))
+        st.caption("Ô xanh: có dữ liệu trong phiên, bấm để xem · ô đậm: ngày đang xem · số mờ: bộ ghi không chạy, "
+                   "cuối tuần hoặc ngày nghỉ.")
 
 try:
     default_day = date.fromisoformat(st.query_params.get("ngay", ""))
@@ -68,8 +94,7 @@ with c3:
         st.badge(f"Xem lại {date_label(live_day)}", icon=":material/history:", color="gray")
 
 if recorded:
-    st.pills("Ngày đã ghi được", recorded[:10], format_func=date_short, key="lv_pick", on_change=_jump,
-             help="Những ngày bộ ghi có chạy trong giờ giao dịch (10 ngày gần nhất). Bấm để xem.")
+    recorded_calendar(recorded, live_day)
 
 
 STREAM_EVERY, PANEL_EVERY = "3s", "10s"
@@ -182,7 +207,7 @@ def live_panel(day: str, symbol: str) -> None:
                         "**Không ảnh hưởng phần còn lại:** Tổng quan, Cảnh báo, Theo mã, Thị trường và báo cáo PDF "
                         "dùng số liệu cuối ngày, hệ thống tự tải bù khi máy bật lại.")
             if recorded:
-                st.caption("Xem một ngày đã ghi: bấm ở hàng **Ngày đã ghi được** phía trên.")
+                st.caption("Xem một ngày đã ghi: bấm nút **Lịch ngày đã ghi được** phía trên.")
         return
     if any(r.get("source") for r in rows):
         st.info("Ngày này có dữ liệu **nhập từ file của bộ ghi khác** (không phải bộ ghi SSI của hệ thống). Nguồn đó "
@@ -215,15 +240,20 @@ def live_panel(day: str, symbol: str) -> None:
                help="ATO: mở cửa · LO: khớp lệnh liên tục · ATC: đóng cửa · C: đã đóng cửa.", icon="clock")
     common.balance_bar(buy_cnt, sell_cnt, len(rows))
     alerts_panel(day)
-    left, right = st.columns([1, 1.4])
+    # Hai ô cạnh nhau, rộng bằng nhau và biểu đồ cao bằng nhau để hàng trông cân đối.
+    chart_h = charts.intraday_height(len(rows))
+    left, right = st.columns(2, gap="medium")
     with left.container(border=True):
         st.markdown("**Ròng từ đầu phiên, từng mã**")
-        st.plotly_chart(charts.intraday_bars(rows, mode), width="stretch", config={"displayModeBar": False})
+        st.caption("Xanh: mua ròng · đỏ: bán ròng · mua nhiều nhất ở trên cùng")
+        st.plotly_chart(charts.intraday_bars(rows, mode, chart_h), width="stretch", config={"displayModeBar": False})
     with right.container(border=True):
         st.markdown(f"**{symbol}: ròng cộng dồn theo thời gian**")
+        st.caption("Đổi mã ở ô **Mã xem diễn biến** phía trên · kéo ngang để xem kỹ")
         points = common.fetch_live(f"/flow/intraday/{symbol}", date=day)["data"]
         if points:
-            st.plotly_chart(charts.intraday_line(points, mode), width="stretch", config=charts.INTERACTIVE_CONFIG)
+            st.plotly_chart(charts.intraday_line(points, mode, chart_h), width="stretch",
+                            config=charts.INTERACTIVE_CONFIG)
         else:
             st.caption(f"Chưa có bản tin của {symbol}.")
     with st.expander("Bảng số liệu", icon=":material/table:"):

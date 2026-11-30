@@ -157,9 +157,10 @@ def test_live_page_without_data_explains_and_jumps_to_recorded_day(monkeypatch):
     assert not at.exception
     text = " ".join(m.value for m in at.markdown)
     assert "Không có dữ liệu trong phiên" in text and "Không ảnh hưởng phần còn lại" in text
-    pills = at.get("button_group")
-    assert len(pills) == 1                             # hàng "Ngày đã ghi được"
-    pills[0].set_value("2026-11-13").run()
+    # lịch ngày đã ghi: ngày có dữ liệu bấm được, ngày khác mờ (14/11 thứ Bảy, 16/11 máy tắt)
+    assert not at.button(key="lv_calday_2026-11-13").disabled
+    assert at.button(key="lv_calday_2026-11-14").disabled and at.button(key="lv_calday_2026-11-16").disabled
+    at.button(key="lv_calday_2026-11-13").click().run()
     assert not at.exception
     assert at.date_input(key="lv_day").value == date(2026, 11, 13)
     assert ("/flow/intraday", {"date": "2026-11-13"}) in fake.calls
@@ -306,3 +307,12 @@ def test_live_page_today_shows_websocket_stream_and_flags_new_messages(monkeypat
     at.run()
     page = " ".join(str(getattr(e, "value", "")) for e in at.get("html"))
     assert "MỚI" in page and "+2.000.000.000 đ" in page
+
+
+def test_theme_css_has_no_less_than_sign():
+    """st.html lọc qua DOMPurify: một dấu "<" trong CSS (kể cả trong comment) làm xoá CẢ thẻ style → mất toàn bộ
+    giao diện (đã gặp 01/12/2026 với comment "lv_calday_<ngày>")."""
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parents[1] / "src/app/theme.css").read_text(encoding="utf-8")
+    assert "<" not in css

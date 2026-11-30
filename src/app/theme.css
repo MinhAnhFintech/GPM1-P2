@@ -759,6 +759,22 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   outline-offset: 2px !important;
 }
 
+/* ---- Trang Trong phiên: lịch ngày đã ghi (nút ngày có key lv_calday_YYYY-MM-DD) ----
+   LƯU Ý: không viết dấu nhỏ-hơn trong file này: DOMPurify của st.html sẽ xoá CẢ thẻ style (mất toàn bộ giao diện). */
+[class*="st-key-lv_calday_"] button {
+  min-height: 2.1rem; padding: 0.15rem 0; border-radius: 8px; font-variant-numeric: tabular-nums;
+}
+[class*="st-key-lv_calday_"] button[data-testid="stBaseButton-secondary"]:not(:disabled) {
+  background: #DBEAFE !important; border: 1px solid #93C5FD !important; color: #1E3A8A !important; font-weight: 700;
+}
+[class*="st-key-lv_calday_"] button[data-testid="stBaseButton-secondary"]:not(:disabled):hover {
+  background: #BFDBFE !important; border-color: #3B82F6 !important;
+}
+[class*="st-key-lv_calday_"] button:disabled {
+  background: transparent !important; border: 1px solid transparent !important; color: #94A3B8 !important;
+  box-shadow: none !important; opacity: 1 !important; font-weight: 400; cursor: default;
+}
+
 /* ---- Trang Trong phiên: luồng WebSocket trực tiếp ---- */
 .ffr-live-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem;

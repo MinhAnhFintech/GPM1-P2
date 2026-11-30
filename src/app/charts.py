@@ -165,7 +165,12 @@ def symbol_panels(points: list[dict], symbol: str, mode: str = "light", view: st
     return fig
 
 
-def intraday_bars(rows: list[dict], mode: str = "light") -> go.Figure:
+def intraday_height(n_symbols: int) -> int:
+    """Chiều cao chung cho cặp biểu đồ trong phiên (đặt cạnh nhau nên phải cao bằng nhau): đủ chỗ cho n mã."""
+    return max(420, 17 * n_symbols + 90)
+
+
+def intraday_bars(rows: list[dict], mode: str = "light", height: int | None = None) -> go.Figure:
     """Ròng luỹ kế trong phiên của từng mã: thanh hai cực quanh 0 (không nhãn trên thanh; số ở bảng và tooltip)."""
     c = PALETTE[mode]
     rows = list(reversed(rows))  # mua ròng lớn nhất ở trên cùng
@@ -175,14 +180,18 @@ def intraday_bars(rows: list[dict], mode: str = "light") -> go.Figure:
         marker=dict(color=_sign_colors(nets, c), cornerradius=3), customdata=[vnd(v) for v in nets],
         hovertemplate="<b>%{y}</b><br>Ròng từ đầu phiên %{customdata}<extra></extra>",
     ))
-    fig = _layout(fig, c, height=max(260, 22 * len(rows) + 60))
+    fig = _layout(fig, c, height=height or intraday_height(len(rows)))
+    fig.update_layout(bargap=0.28, margin=dict(l=10, r=18, t=12, b=10))
+    # số đồng đầy đủ dài: ít mốc và giữ nhãn nằm ngang để không xoay chéo, đè nhau
     fig.update_xaxes(title_text="Đồng", title_font=dict(color=c["muted"]), showgrid=True, gridcolor=c["grid"],
-                     zeroline=True, zerolinecolor=c["axis"], fixedrange=True, tickformat=MONEY_TICK, nticks=4)
-    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(size=11, color=c["muted"]), fixedrange=True)
+                     zeroline=True, zerolinecolor=c["axis"], zerolinewidth=1.4, fixedrange=True,
+                     tickformat=MONEY_TICK, nticks=3, tickangle=0, automargin=True)
+    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(size=11, color=c["ink"]), fixedrange=True,
+                     automargin=True)
     return fig
 
 
-def intraday_line(points: list[dict], mode: str = "light") -> go.Figure:
+def intraday_line(points: list[dict], mode: str = "light", height: int | None = None) -> go.Figure:
     """Ròng luỹ kế của một mã theo thời gian trong phiên."""
     c = PALETTE[mode]
     nets = [p["net_val"] for p in points]
@@ -192,10 +201,11 @@ def intraday_line(points: list[dict], mode: str = "light") -> go.Figure:
         customdata=[vnd(v) for v in nets],
         hovertemplate="%{x|%H:%M:%S}<br>Ròng từ đầu phiên %{customdata}<extra></extra>",
     ))
-    fig = _layout(fig, c, height=320)
-    fig.update_layout(dragmode="pan")
-    fig.update_xaxes(tickformat="%H:%M")
-    fig.update_yaxes(title_text="Đồng", title_font=dict(color=c["muted"]), fixedrange=True, tickformat=MONEY_TICK)
+    fig = _layout(fig, c, height=height or 420)
+    fig.update_layout(dragmode="pan", margin=dict(l=10, r=18, t=12, b=10))
+    fig.update_xaxes(tickformat="%H:%M", showgrid=True, gridcolor=c["grid"], automargin=True)
+    fig.update_yaxes(title_text="Đồng", title_font=dict(color=c["muted"]), fixedrange=True, tickformat=MONEY_TICK,
+                     nticks=6, zerolinewidth=1.4, automargin=True)
     return fig
 
 
