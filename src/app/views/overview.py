@@ -104,7 +104,8 @@ window = c1.segmented_control("Cộng dồn", [1, 5, 20], default=1, format_func
 top_n = c2.selectbox("Số mã mỗi phía", [5, 10, 15], index=1, key="ov_topn")
 
 tables = {}
-left, right = st.columns(2)
+# Mỗi phía một hàng, rộng hết trang: nhãn số đồng đầy đủ ở đầu thanh có đủ chỗ (đặt cạnh nhau thì bị cắt).
+left, right = st.container(), st.container()
 try:
     for col, side, title in ((left, "buy", "Mua ròng"), (right, "sell", "Bán ròng")):
         rows = common.fetch("/flow/ranking", date=day, side=side, window=window, limit=top_n)["data"]

@@ -99,7 +99,7 @@ def ranking_bars(rows: list[dict], side: str, mode: str = "light") -> go.Figure:
     fig = _layout(fig, c, height=max(230, 36 * len(rows) + 42))
     fig.update_xaxes(title_text=f"Đồng ({'mua' if side == 'buy' else 'bán'} ròng)",
                      title_font=dict(color=c["muted"]), showgrid=True, gridcolor=c["grid"],
-                     range=[0, peak * 1.85], fixedrange=True, tickformat=MONEY_TICK, nticks=4)  # chừa chỗ nhãn số đầy đủ  # khoá zoom tránh bấm nhầm lệch trục
+                     range=[0, peak * 1.3], fixedrange=True, tickformat=MONEY_TICK, nticks=5)  # chừa chỗ nhãn số đầy đủ  # khoá zoom tránh bấm nhầm lệch trục
     fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(color=c["ink"], size=12), fixedrange=True)
     return fig
 
@@ -165,33 +165,29 @@ def symbol_panels(points: list[dict], symbol: str, mode: str = "light", view: st
     return fig
 
 
-def intraday_height(n_symbols: int) -> int:
-    """Chiều cao chung cho cặp biểu đồ trong phiên (đặt cạnh nhau nên phải cao bằng nhau): đủ chỗ cho n mã."""
-    return max(420, 17 * n_symbols + 90)
+INTRADAY_HEIGHT = 380   # hai biểu đồ trong phiên xếp mỗi cái một hàng, rộng hết trang, cùng chiều cao
 
 
-def intraday_bars(rows: list[dict], mode: str = "light", height: int | None = None) -> go.Figure:
-    """Ròng luỹ kế trong phiên của từng mã: thanh hai cực quanh 0 (không nhãn trên thanh; số ở bảng và tooltip)."""
+def intraday_bars(rows: list[dict], mode: str = "light", height: int = INTRADAY_HEIGHT) -> go.Figure:
+    """Ròng luỹ kế trong phiên của từng mã: CỘT ĐỨNG hai cực quanh 0, mã nằm theo chiều ngang (hợp khung rộng hết
+    trang; 30 thanh ngang trong nửa khung thì chật). Giữ thứ tự API: mua ròng nhiều nhất bên trái."""
     c = PALETTE[mode]
-    rows = list(reversed(rows))  # mua ròng lớn nhất ở trên cùng
     nets = [r["net_val"] for r in rows]
     fig = go.Figure(go.Bar(
-        x=nets, y=[r["symbol"] for r in rows], orientation="h",
+        x=[r["symbol"] for r in rows], y=nets,
         marker=dict(color=_sign_colors(nets, c), cornerradius=3), customdata=[vnd(v) for v in nets],
-        hovertemplate="<b>%{y}</b><br>Ròng từ đầu phiên %{customdata}<extra></extra>",
+        hovertemplate="<b>%{x}</b><br>Ròng từ đầu phiên %{customdata}<extra></extra>",
     ))
-    fig = _layout(fig, c, height=height or intraday_height(len(rows)))
-    fig.update_layout(bargap=0.28, margin=dict(l=10, r=18, t=12, b=10))
-    # số đồng đầy đủ dài: ít mốc và giữ nhãn nằm ngang để không xoay chéo, đè nhau
-    fig.update_xaxes(title_text="Đồng", title_font=dict(color=c["muted"]), showgrid=True, gridcolor=c["grid"],
-                     zeroline=True, zerolinecolor=c["axis"], zerolinewidth=1.4, fixedrange=True,
-                     tickformat=MONEY_TICK, nticks=3, tickangle=0, automargin=True)
-    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(size=11, color=c["ink"]), fixedrange=True,
+    fig = _layout(fig, c, height=height)
+    fig.update_layout(bargap=0.25, margin=dict(l=10, r=14, t=12, b=10))
+    # 30 mã trên một hàng: chữ 10px, không xoay; bỏ tiêu đề trục y (đơn vị đã ghi ở chú thích) để rộng chỗ cho cột
+    fig.update_xaxes(type="category", tickangle=0, tickfont=dict(size=10, color=c["ink"]), fixedrange=True,
                      automargin=True)
+    fig.update_yaxes(tickformat=MONEY_TICK, nticks=6, zerolinewidth=1.4, fixedrange=True, automargin=True)
     return fig
 
 
-def intraday_line(points: list[dict], mode: str = "light", height: int | None = None) -> go.Figure:
+def intraday_line(points: list[dict], mode: str = "light", height: int = INTRADAY_HEIGHT) -> go.Figure:
     """Ròng luỹ kế của một mã theo thời gian trong phiên."""
     c = PALETTE[mode]
     nets = [p["net_val"] for p in points]
@@ -201,11 +197,10 @@ def intraday_line(points: list[dict], mode: str = "light", height: int | None = 
         customdata=[vnd(v) for v in nets],
         hovertemplate="%{x|%H:%M:%S}<br>Ròng từ đầu phiên %{customdata}<extra></extra>",
     ))
-    fig = _layout(fig, c, height=height or 420)
-    fig.update_layout(dragmode="pan", margin=dict(l=10, r=18, t=12, b=10))
+    fig = _layout(fig, c, height=height)
+    fig.update_layout(dragmode="pan", margin=dict(l=10, r=14, t=12, b=10))
     fig.update_xaxes(tickformat="%H:%M", showgrid=True, gridcolor=c["grid"], automargin=True)
-    fig.update_yaxes(title_text="Đồng", title_font=dict(color=c["muted"]), fixedrange=True, tickformat=MONEY_TICK,
-                     nticks=6, zerolinewidth=1.4, automargin=True)
+    fig.update_yaxes(fixedrange=True, tickformat=MONEY_TICK, nticks=6, zerolinewidth=1.4, automargin=True)
     return fig
 
 

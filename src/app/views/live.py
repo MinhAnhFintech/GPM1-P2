@@ -240,20 +240,18 @@ def live_panel(day: str, symbol: str) -> None:
                help="ATO: mở cửa · LO: khớp lệnh liên tục · ATC: đóng cửa · C: đã đóng cửa.", icon="clock")
     common.balance_bar(buy_cnt, sell_cnt, len(rows))
     alerts_panel(day)
-    # Hai ô cạnh nhau, rộng bằng nhau và biểu đồ cao bằng nhau để hàng trông cân đối.
-    chart_h = charts.intraday_height(len(rows))
-    left, right = st.columns(2, gap="medium")
-    with left.container(border=True):
+    # Mỗi biểu đồ một hàng, rộng hết trang (đặt cạnh nhau thì cả hai đều chật): cả rổ trước, rồi chi tiết một mã.
+    with st.container(border=True):
         st.markdown("**Ròng từ đầu phiên, từng mã**")
-        st.caption("Xanh: mua ròng · đỏ: bán ròng · mua nhiều nhất ở trên cùng")
-        st.plotly_chart(charts.intraday_bars(rows, mode, chart_h), width="stretch", config={"displayModeBar": False})
-    with right.container(border=True):
+        st.caption("Đơn vị: đồng · cột xanh hướng lên: mua ròng · cột đỏ hướng xuống: bán ròng · "
+                   "sắp từ mua ròng nhiều nhất (trái) đến bán ròng nhiều nhất (phải)")
+        st.plotly_chart(charts.intraday_bars(rows, mode), width="stretch", config={"displayModeBar": False})
+    with st.container(border=True):
         st.markdown(f"**{symbol}: ròng cộng dồn theo thời gian**")
-        st.caption("Đổi mã ở ô **Mã xem diễn biến** phía trên · kéo ngang để xem kỹ")
+        st.caption("Đơn vị: đồng · đổi mã ở ô **Mã xem diễn biến** phía trên · kéo ngang để xem kỹ")
         points = common.fetch_live(f"/flow/intraday/{symbol}", date=day)["data"]
         if points:
-            st.plotly_chart(charts.intraday_line(points, mode, chart_h), width="stretch",
-                            config=charts.INTERACTIVE_CONFIG)
+            st.plotly_chart(charts.intraday_line(points, mode), width="stretch", config=charts.INTERACTIVE_CONFIG)
         else:
             st.caption(f"Chưa có bản tin của {symbol}.")
     with st.expander("Bảng số liệu", icon=":material/table:"):
