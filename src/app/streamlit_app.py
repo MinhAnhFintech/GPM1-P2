@@ -124,10 +124,10 @@ def session_pulse(day: str) -> None:
     sec_lines = []
     if buy_sec:
         sec_lines.append(f"<span><strong style='color:#1D4ED8'>↗</strong> {html.escape(buy_sec['sector'])} "
-                         f"({html.escape(vnd(buy_sec['net_val']))})</span>")
-    if sell_sec:
+                         f"<span style='white-space:nowrap'>({html.escape(vnd(buy_sec['net_val']))})</span></span>")
+    if sell_sec:  # số đồng đầy đủ không được ngắt dòng giữa số và "đ"
         sec_lines.append(f"<span><strong style='color:#DC2626'>↘</strong> {html.escape(sell_sec['sector'])} "
-                         f"({html.escape(vnd(sell_sec['net_val']))})</span>")
+                         f"<span style='white-space:nowrap'>({html.escape(vnd(sell_sec['net_val']))})</span></span>")
     sec_html = f"<div class='ffr-side-sectors'>{''.join(sec_lines)}</div>" if sec_lines else ""
     st.html(
         f"<div class='ffr-side-card tone-{tone}'>"
