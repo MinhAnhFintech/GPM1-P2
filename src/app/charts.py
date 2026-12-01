@@ -165,7 +165,7 @@ def symbol_panels(points: list[dict], symbol: str, mode: str = "light", view: st
     return fig
 
 
-INTRADAY_HEIGHT = 380   # hai biểu đồ trong phiên xếp mỗi cái một hàng, rộng hết trang, cùng chiều cao
+INTRADAY_HEIGHT = 430  # hai biểu đồ trong phiên xếp mỗi cái một hàng, rộng hết trang, cùng chiều cao
 
 
 def intraday_bars(rows: list[dict], mode: str = "light", height: int = INTRADAY_HEIGHT) -> go.Figure:
@@ -180,10 +180,12 @@ def intraday_bars(rows: list[dict], mode: str = "light", height: int = INTRADAY_
     ))
     fig = _layout(fig, c, height=height)
     fig.update_layout(bargap=0.25, margin=dict(l=10, r=14, t=12, b=10))
-    # 30 mã trên một hàng: xoay 45° để tên mã không dính nhau ở màn hình hẹp / zoom 100%; hiện đủ mọi mã (dtick=1).
-    # Bỏ tiêu đề trục y (đơn vị đã ghi ở chú thích) để rộng chỗ cho cột.
-    fig.update_xaxes(type="category", tickangle=-45, dtick=1, tickfont=dict(size=11, color=c["ink"]), fixedrange=True,
-                     automargin=True)
+    # 30 mã: chữ nằm ngang, xếp so le hai hàng (mã chẵn xuống dòng) để mỗi tên có gấp đôi chỗ, không dính nhau ở
+    # màn hình hẹp / zoom 100% và không phải xoay chéo. Bỏ tiêu đề trục y (đơn vị đã ghi ở chú thích).
+    symbols = [r["symbol"] for r in rows]
+    fig.update_xaxes(type="category", tickangle=0, tickmode="array", tickvals=symbols,
+                     ticktext=[s if i % 2 == 0 else f"<br>{s}" for i, s in enumerate(symbols)],
+                     tickfont=dict(size=12, color=c["ink"]), fixedrange=True, automargin=True)
     fig.update_yaxes(tickformat=MONEY_TICK, nticks=6, zerolinewidth=1.4, fixedrange=True, automargin=True)
     return fig
 
