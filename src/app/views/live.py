@@ -71,7 +71,11 @@ try:
 except ValueError:
     default_day = common.today_vn()
 c1, c2, c3 = st.columns([1, 1.6, 1.4])
-live_day = c1.date_input("Ngày", value=default_day, format="DD/MM/YYYY", max_value=common.today_vn(), key="lv_day")
+# Giá trị đầu đặt qua session_state (không truyền value=): lịch ngày đã ghi cũng gán lv_day trong callback, truyền cả
+# hai thì Streamlit in cảnh báo "created with a default value but also had its value set via the Session State API".
+if "lv_day" not in st.session_state:
+    st.session_state["lv_day"] = default_day
+live_day = c1.date_input("Ngày", format="DD/MM/YYYY", max_value=common.today_vn(), key="lv_day")
 try:
     symbols = [s["symbol"] for s in common.fetch("/securities", basket="VN30")["data"]]
 except ApiError as err:

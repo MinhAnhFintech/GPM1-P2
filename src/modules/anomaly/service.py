@@ -1,6 +1,6 @@
 """Huấn luyện, chấm điểm, đánh giá Isolation Forest và đưa cờ bất thường vào bảng cảnh báo (mức Cao)."""
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import joblib
