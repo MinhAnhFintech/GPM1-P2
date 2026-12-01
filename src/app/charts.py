@@ -180,8 +180,9 @@ def intraday_bars(rows: list[dict], mode: str = "light", height: int = INTRADAY_
     ))
     fig = _layout(fig, c, height=height)
     fig.update_layout(bargap=0.25, margin=dict(l=10, r=14, t=12, b=10))
-    # 30 mã trên một hàng: chữ 10px, không xoay; bỏ tiêu đề trục y (đơn vị đã ghi ở chú thích) để rộng chỗ cho cột
-    fig.update_xaxes(type="category", tickangle=0, tickfont=dict(size=10, color=c["ink"]), fixedrange=True,
+    # 30 mã trên một hàng: xoay 45° để tên mã không dính nhau ở màn hình hẹp / zoom 100%; hiện đủ mọi mã (dtick=1).
+    # Bỏ tiêu đề trục y (đơn vị đã ghi ở chú thích) để rộng chỗ cho cột.
+    fig.update_xaxes(type="category", tickangle=-45, dtick=1, tickfont=dict(size=11, color=c["ink"]), fixedrange=True,
                      automargin=True)
     fig.update_yaxes(tickformat=MONEY_TICK, nticks=6, zerolinewidth=1.4, fixedrange=True, automargin=True)
     return fig
