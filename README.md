@@ -19,10 +19,8 @@ số liệu cuối ngày từ 2024, luồng **WebSocket** trực tiếp trong ph
 ![Data](https://img.shields.io/badge/d%E1%BB%AF%20li%E1%BB%87u-01%2F2024%20%E2%86%92%20nay-6F42C1)
 ![Realtime](https://img.shields.io/badge/WebSocket-realtime-059669)
 
-[Tính năng](#-tính-năng) · [Giao diện](#️-giao-diện) · [Kiến trúc](#️-kiến-trúc) · [Bắt đầu nhanh](#-bắt-đầu-nhanh) ·
+[Tính năng](#-tính-năng) · [Dashboard](#️-dashboard) · [Kiến trúc](#️-kiến-trúc) · [Bắt đầu nhanh](#-bắt-đầu-nhanh) ·
 [API](#-api) · [Phương pháp](#-phương-pháp) · [Kiểm chứng](#-kiểm-thử-và-kiểm-chứng) · [Vận hành](#️-vận-hành)
-
-<img src="docs/images/tong-quan.png" alt="Trang Tổng quan" width="100%">
 
 </div>
 
@@ -40,19 +38,17 @@ số liệu cuối ngày từ 2024, luồng **WebSocket** trực tiếp trong ph
 | 🧾 **Báo cáo PDF** | Một nút bấm ra báo cáo phiên: tổng quan, top mua/bán, cảnh báo, chất lượng dữ liệu, cách đọc số liệu |
 | 🧭 **Dễ đọc cho người mới** | Số đồng đầy đủ (`−990.170.838.450 đ`), câu tóm tắt tự sinh, dòng *Bối cảnh* dài hạn, mục *Cách đọc các con số* |
 
-## 🖼️ Giao diện
+## 🖥️ Dashboard
 
-<table>
-  <tr>
-    <td width="50%"><b>⚡ Trong phiên: luồng WebSocket trực tiếp</b><br><img src="docs/images/trong-phien.png" alt="Trang Trong phiên"></td>
-    <td width="50%"><b>📈 Theo mã: khối ngoại, giá, room</b><br><img src="docs/images/theo-ma.png" alt="Trang Theo mã"></td>
-  </tr>
-  <tr>
-    <td colspan="2"><b>🚨 Cảnh báo: mức, chiều, lý do, nguồn</b><br><img src="docs/images/canh-bao.png" alt="Trang Cảnh báo"></td>
-  </tr>
-</table>
+| Trang | Nội dung |
+|---|---|
+| 🏠 **Tổng quan** | Câu tóm tắt phiên, dòng *Bối cảnh* dài hạn, thẻ số liệu, mã mua/bán ròng nhiều nhất, heatmap ngành, nút tạo PDF |
+| ⚡ **Trong phiên** | Thanh trạng thái WebSocket, luồng bản tin làm mới mỗi 3 giây, ròng từ đầu phiên 30 mã, cảnh báo trong phiên, lịch ngày đã ghi |
+| 🚨 **Cảnh báo** | Lọc theo mức, khoảng thời gian, mã; mỗi dòng có chiều, lý do và nguồn (thống kê / luật / học máy) |
+| 📈 **Theo mã** | Ròng từng phiên, luỹ kế 20 phiên, giá điều chỉnh, room đã dùng, cảnh báo 30 ngày của mã |
+| 🌐 **Thị trường** | VNINDEX / VN30, khối ngoại ròng toàn sàn, tự doanh, độ rộng thị trường |
+| 📖 **Phương pháp** | Thuật ngữ, công thức chỉ báo, quy tắc cảnh báo, bảng đánh giá mô hình |
 
-Dashboard có 6 trang: **Tổng quan · Trong phiên · Cảnh báo · Theo mã · Thị trường · Phương pháp**.
 Quy ước màu thống nhất: 🔵 xanh lam = mua ròng, 🔴 đỏ = bán ròng.
 
 > [!NOTE]
@@ -272,7 +268,7 @@ src/
   api/           FastAPI app
   app/           Streamlit (chỉ gọi HTTP), theme.css
 scripts/         backfill, daily_job, run_recorder, process_raw, train_anomaly, check_ssi, import_sqlite…
-docs/            đối chiếu CafeF, đánh giá mô hình, ảnh giao diện
+docs/            đối chiếu CafeF, đánh giá mô hình
 tests/           165 test pytest
 ```
 
