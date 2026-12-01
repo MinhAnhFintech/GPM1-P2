@@ -319,31 +319,17 @@ git pull && dc build recorder && dc up -d --no-deps api dashboard processor dail
 | Luật room | Room đã dùng ≥ 95% **và còn tăng** | Thấp · tăng ≥ 1 điểm %: Trung bình |
 | Học máy | Isolation Forest gắn cờ ngoài mẫu | Cao |
 | Trong phiên | Ròng từ đầu phiên so với trung bình \|ròng\| một ngày của 20 phiên trước | ≥ 2 lần: Chú ý · ≥ 3 lần: Mạnh |
+
+Từ 01/2024 đến 30/11/2026 hệ thống sinh 3.665 cảnh báo cuối ngày. Hai luật nghiệp vụ và thống kê z-score chiếm gần
+như toàn bộ; học máy chỉ gắn cờ những phiên khác thường nhất ở giai đoạn ngoài mẫu.
+
+| Nguồn cảnh báo | Số lượng | Tỷ lệ |
+|---|--:|--:|
+| Luật chuỗi / room | 1.875 | 51,2% |
+| Thống kê z-score | 1.764 | 48,1% |
+| Học máy (Isolation Forest) | 26 | 0,7% |
+| **Tổng** | **3.665** | **100%** |
 </details>
-
-<table>
-  <tr>
-    <td width="50%">
-
-```mermaid
-pie showData title Cảnh báo theo nguồn (01/2024 → 11/2026)
-    "Luật chuỗi / room" : 1875
-    "Thống kê z-score" : 1764
-    "Học máy" : 26
-```
-
-</td>
-    <td width="50%">
-
-```mermaid
-pie showData title Phiên khối ngoại trên rổ VN30
-    "Bán ròng" : 512
-    "Mua ròng" : 210
-```
-
-</td>
-  </tr>
-</table>
 
 ### 🤖 Học máy: Isolation Forest
 
