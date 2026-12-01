@@ -279,6 +279,22 @@ git pull && dc build recorder && dc up -d --no-deps api dashboard processor dail
 > Xem dashboard từ máy cá nhân mà không mở cổng: `ssh -L 8502:localhost:8502 <user>@<vps>` rồi mở
 > http://localhost:8502. Muốn chia sẻ link công khai: dùng `docker-compose.ngrok.yml` (chỉ mở dashboard).
 
+<details>
+<summary><b>🌍 Mở dashboard công khai bằng IP của VPS</b> (cách bản chạy thật đang dùng)</summary>
+
+Mặc định `docker-compose.vps.yml` chỉ mở dashboard trong nội bộ máy chủ (`127.0.0.1:8502`). Để ai cũng xem được qua
+`http://<ip-vps>:8502`, sửa dòng cổng của dịch vụ `dashboard` trong `docker-compose.vps.yml`:
+
+```yaml
+  dashboard:
+    ports: !override
+      - "8502:8502"          # mặc định: "127.0.0.1:8502:8502"
+```
+
+rồi chạy `dc up -d --no-deps dashboard`. Chỉ mở dashboard (chỉ đọc dữ liệu thị trường); **giữ nguyên** API (8001) và
+Postgres (5434) ở `127.0.0.1`. Nếu VPS bật tường lửa: `ufw allow 8502/tcp`.
+</details>
+
 ## 🔌 API
 
 **26 endpoint**, trả JSON, giờ Việt Nam, tiền tính bằng **đồng**. Danh sách bọc trong `{as_of, data}`; lỗi có dạng
