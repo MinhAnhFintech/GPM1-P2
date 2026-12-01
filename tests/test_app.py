@@ -101,8 +101,8 @@ def test_charts_build_in_both_modes(mode):
 
     live = [{"symbol": "FPT", "net_val": 5e9}, {"symbol": "ACB", "net_val": -2e9}, {"symbol": "VCB", "net_val": None}]
     bars = charts.intraday_bars(live, mode)
-    # cột đứng, giữ thứ tự API (mua ròng nhiều nhất bên trái), cột âm màu bán
-    assert list(bars.data[0].x) == ["FPT", "ACB", "VCB"] and bars.data[0].y[1] == -2e9
+    # thanh ngang, mua ròng nhiều nhất ở trên cùng (plotly vẽ từ dưới lên nên đảo thứ tự), thanh âm màu bán
+    assert list(bars.data[0].y) == ["VCB", "ACB", "FPT"] and bars.data[0].x[1] == -2e9
     assert bars.data[0].marker.color[1] == charts.PALETTE[mode]["sell"]
     line = charts.intraday_line([{"ts": "2026-11-09T09:15:00+07:00", "net_val": 1e9}], mode)
     assert line.data[0].line.shape == "hv"

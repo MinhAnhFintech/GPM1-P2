@@ -247,8 +247,8 @@ def live_panel(day: str, symbol: str) -> None:
     # Mỗi biểu đồ một hàng, rộng hết trang (đặt cạnh nhau thì cả hai đều chật): cả rổ trước, rồi chi tiết một mã.
     with st.container(border=True):
         st.markdown("**Ròng từ đầu phiên, từng mã**")
-        st.caption("Đơn vị: đồng · cột xanh hướng lên: mua ròng · cột đỏ hướng xuống: bán ròng · "
-                   "sắp từ mua ròng nhiều nhất (trái) đến bán ròng nhiều nhất (phải)")
+        st.caption("Đơn vị: đồng · thanh xanh bên phải: mua ròng · thanh đỏ bên trái: bán ròng · "
+                   "mua ròng nhiều nhất ở trên cùng")
         st.plotly_chart(charts.intraday_bars(rows, mode), width="stretch", config={"displayModeBar": False})
     with st.container(border=True):
         st.markdown(f"**{symbol}: ròng cộng dồn theo thời gian**")
