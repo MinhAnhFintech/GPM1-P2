@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1D4ED8,100:059669&height=200&section=header&text=Foreign%20Flow%20Radar&fontSize=46&fontColor=ffffff&fontAlignY=36&desc=Ra-%C4%91a%20d%C3%B2ng%20ti%E1%BB%81n%20kh%E1%BB%91i%20ngo%E1%BA%A1i%20%C2%B7%20r%E1%BB%95%20VN30%20%C2%B7%20d%E1%BB%AF%20li%E1%BB%87u%20SSI&descSize=18&descAlignY=58" width="100%" alt="Foreign Flow Radar">
+<img src="docs/assets/banner.svg" width="100%" alt="Foreign Flow Radar – Ra-đa dòng tiền khối ngoại rổ VN30">
 
 <img src="https://readme-typing-svg.demolab.com?font=Be+Vietnam+Pro&weight=600&size=20&pause=1400&color=1D4ED8&center=true&vCenter=true&width=620&lines=Thu%20th%E1%BA%ADp%20t%E1%BB%B1%20%C4%91%E1%BB%99ng%20t%E1%BB%AB%2001/2024;WebSocket%20tr%E1%BB%B1c%20ti%E1%BA%BFp%20trong%20phi%C3%AAn;C%E1%BA%A3nh%20b%C3%A1o%20d%C3%B2ng%20ti%E1%BB%81n%20b%E1%BA%A5t%20th%C6%B0%E1%BB%9Dng;Isolation%20Forest%20%C4%91%C3%A1nh%20gi%C3%A1%20ngo%C3%A0i%20m%E1%BA%ABu" alt="Thu thập tự động · WebSocket trực tiếp · Cảnh báo bất thường · Isolation Forest">
 
@@ -26,12 +26,14 @@ số liệu cuối ngày từ 2024 · luồng WebSocket trực tiếp trong phi�
 
 <table>
   <tr>
-    <td align="center" width="16%"><h2>723</h2><sub>phiên lịch sử<br>01/2024 → nay</sub></td>
-    <td align="center" width="16%"><h2>30</h2><sub>mã rổ VN30<br>sàn HOSE</sub></td>
-    <td align="center" width="16%"><h2>3 giây</h2><sub>làm mới luồng<br>bản tin trực tiếp</sub></td>
-    <td align="center" width="16%"><h2>26</h2><sub>endpoint API<br>FastAPI</sub></td>
-    <td align="center" width="16%"><h2>165</h2><sub>test tự động<br>độ phủ 92%</sub></td>
-    <td align="center" width="16%"><h2>2,31×</h2><sub>lift mô hình<br>so với ngẫu nhiên</sub></td>
+    <td align="center" width="300"><h3>📅 723 phiên</h3><sub>dữ liệu cuối ngày từ 01/2024</sub></td>
+    <td align="center" width="300"><h3>🏦 30 mã</h3><sub>rổ VN30 sàn HOSE</sub></td>
+    <td align="center" width="300"><h3>⚡ 3 giây</h3><sub>làm mới luồng bản tin trực tiếp</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="300"><h3>🔌 26 API</h3><sub>FastAPI, tài liệu tự sinh</sub></td>
+    <td align="center" width="300"><h3>🧪 165 test</h3><sub>độ phủ mã 92%</sub></td>
+    <td align="center" width="300"><h3>🎯 Lift 2,31×</h3><sub>mô hình so với ngẫu nhiên</sub></td>
   </tr>
 </table>
 
@@ -462,8 +464,21 @@ dự báo chiều giá.
 
 <br>
 
+## 🧑‍💻 Người thực hiện
+
+<table>
+  <tr>
+    <td align="center" width="320">
+      <h3>Hoàng Minh Anh</h3>
+      <sub>Phân tích · thiết kế · phát triển · triển khai</sub>
+    </td>
+  </tr>
+</table>
+
+<br>
+
 <sub>📡 Dữ liệu: <b>SSI FastConnect Data</b> · Cảnh báo là tín hiệu để xem xét thêm, <b>không phải khuyến nghị đầu tư</b></sub>
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:059669,100:1D4ED8&height=110&section=footer" width="100%" alt="">
+<img src="docs/assets/footer.svg" width="100%" alt="">
 
 </div>

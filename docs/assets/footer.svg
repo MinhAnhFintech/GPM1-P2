@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="120" viewBox="0 0 1200 120" role="img" aria-label="">
+  <defs>
+    <linearGradient id="fg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#059669">
+        <animate attributeName="stop-color" values="#059669;#0EA5E9;#10B981;#059669" dur="9s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="1" stop-color="#1D4ED8">
+        <animate attributeName="stop-color" values="#1D4ED8;#4F46E5;#0EA5E9;#1D4ED8" dur="9s" repeatCount="indefinite"/>
+      </stop>
+    </linearGradient>
+  </defs>
+  <path d="M0 40 Q75 20 150 40 T300 40 T450 40 T600 40 T750 40 T900 40 T1050 40 T1200 40 T1350 40 T1500 40 T1650 40 T1800 40 T1950 40 T2100 40 T2250 40 T2400 40 V120 H0 Z"
+        fill="url(#fg)" fill-opacity="0.45">
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="-600 0" dur="7s" repeatCount="indefinite"/>
+  </path>
+  <path d="M0 58 Q100 38 200 58 T400 58 T600 58 T800 58 T1000 58 T1200 58 T1400 58 T1600 58 T1800 58 T2000 58 T2200 58 T2400 58 V120 H0 Z"
+        fill="url(#fg)">
+    <animateTransform attributeName="transform" type="translate" from="-400 0" to="0 0" dur="10s" repeatCount="indefinite"/>
+  </path>
+</svg>
